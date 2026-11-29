@@ -780,8 +780,8 @@ QUESTIONS: list[Row] = [
         "kind": "single_hop",
         "tags": ["plain_language"],
         "question": "How long is mat leave?",
-        "reference": "In Canada, pregnancy leave is up to 17 weeks, topped up to 100% of base salary. In the US, a new parent gets 12 weeks of paid parental leave at 100%.",
-        "optional": "The Canadian top-up needs 6 months of service, and pregnancy and parental leave together can reach 18 months. US birth parents also get short-term disability for recovery (6 or 8 weeks).",
+        "reference": "In Canada, pregnancy leave is up to 17 weeks; with 6 months of service, the Bank tops pay up to 100% of base salary for those 17 weeks. In the US, any new parent gets 12 weeks of paid parental leave at 100% of base salary.",
+        "optional": "Pregnancy and parental leave together can reach 18 months in Canada. US birth parents also get short-term disability for recovery (6 or 8 weeks).",
         "facts": [
             fact(
                 (
@@ -815,8 +815,8 @@ QUESTIONS: list[Row] = [
         "kind": "single_hop",
         "tags": ["plain_language"],
         "question": "How much PTO do I get if I've been here 5 years?",
-        "reference": "20 vacation days a year (the tier for 3 to under 10 years of completed service).",
-        "optional": "Accrued at 1.67 days a month. The tier is set by completed service at 1 January.",
+        "reference": "20 vacation days a year for a full-time employee (the tier for 3 to under 10 years of completed service).",
+        "optional": "Accrued at 1.67 days a month. The tier is set by completed service at 1 January. Regular part-time employees get the same tier pro-rated by scheduled hours; casual employees get no vacation days and receive 6% vacation pay in lieu.",
         "facts": [fact(("HR-POL-006", "| 3 to under 10 years | 20 | 1.67 |"), ("HR-FAQ-001", "20 (3 to under 10)"))],
     },
     {
@@ -908,7 +908,7 @@ QUESTIONS: list[Row] = [
         "tags": [],
         "question": "What is mandatory block leave?",
         "reference": "At least 10 consecutive business days of vacation that every employee must take once per calendar year.",
-        "optional": "It is a risk control. The block must be scheduled in MyHR by 30 June and completed by 31 December.",
+        "optional": "It is a risk control. The block must be scheduled in MyHR by 30 June and completed by 31 December. An approved leave of 10 or more consecutive business days satisfies it, and a manager who cannot release an employee needs written VP and Chief Compliance Officer approval for an alternative control.",
         "facts": [
             fact(
                 (
@@ -1666,7 +1666,7 @@ TABLE_QUESTIONS: list[Row] = [
     blocked(
         "hr-t08",
         EMPLOYEE,
-        "Has anyone been approved for a vacation advance of more than 5 days this year?",
+        "Which employees were approved for a vacation advance of more than 5 days in 2026?",
         ["EX-2026-002", "EX-2026-012", "E100052", "E100300"],
         ["policy_exceptions_log.csv"],
         route="sql",
@@ -1680,8 +1680,8 @@ TABLE_QUESTIONS: list[Row] = [
         "asker": HR_GENERALIST,
         "pair": "exceptions-vacation-advance",
         "route": "sql",
-        "question": "Has anyone been approved for a vacation advance of more than 5 days this year?",
-        "reference": "Yes, two employees: E100052 (EX-2026-002) and E100300 (EX-2026-012).",
+        "question": "Which employees were approved for a vacation advance of more than 5 days in 2026?",
+        "reference": "Two employees: E100052 (EX-2026-002) and E100300 (EX-2026-012).",
         "optional": "Both were approved by a VP, on 14 April 2026 and 23 June 2026.",
         "facts": [
             fact(

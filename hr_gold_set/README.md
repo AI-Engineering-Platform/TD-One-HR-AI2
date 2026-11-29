@@ -115,6 +115,8 @@ The questions and answers were drafted with an AI assistant from a reading of th
 - an access pair does not have exactly one allowed and one blocked row;
 - the set has more than 100 rows.
 
+One known inconsistency in the corpus: HR-POL-006 says every employee must take block leave (hr-031), but casual employees have no vacation days (hr-034). The gold set keeps both answers as the documents state them.
+
 Two judgement calls in the access rules: a manager may not see a team member's leave balance (the table is HR only), and HR-only staff may not see HR leadership records.
 
 The corpus itself names restricted documents in employee-facing places: the glossary (HR-REF-001) gives example titles such as the 18 September 2025 committee minutes, and 35 employee documents cite restricted IDs. Titles are therefore not leak markers; contents are.
