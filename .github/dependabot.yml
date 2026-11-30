@@ -7,11 +7,13 @@ version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/" # Location of package manifests
+    target-branch: "develop"
     schedule:
       interval: "daily"
 
   # Keep uv dependencies (uv.lock) up to date
   - package-ecosystem: "uv"
     directory: "/"          # where pyproject.toml and uv.lock live
+    target-branch: "develop"
     schedule:
       interval: "daily"
