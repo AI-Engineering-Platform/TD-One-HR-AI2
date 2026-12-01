@@ -14,10 +14,6 @@ from typing import Any
 
 from project.config import LLM_MAX_TOKENS, LLM_MODEL, LLM_TIMEOUT_SECONDS
 
-
-ABSTENTION_MESSAGE = "I couldn't find an answer in the documents available to your role."
-
-
 @dataclass(frozen=True)
 class GroundedLLMResult:
     """Validated LLM answer fields used by the baseline answer pipeline."""
