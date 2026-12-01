@@ -2,12 +2,12 @@
 
 **Frank is Person A (pipeline) and Kavitha is Person B (data, eval, LLM).** Every branch starts from `develop` and is merged back through a pull request. Tasks are in [3day_plan.md](3day_plan.md#day-1-the-baseline).
 
-| Branch | Contents | Merge by |
-|---|---|---|
-| `feat/f/config` | `config.py` and the `__init__.py` files | First hour |
-| `feat/k/llm` | `call_real_llm(prompt)` in `pipeline/llm.py` | Before lunch |
-| `feat/f/pipeline` | `index.py`, `search.py`, `answer.py`, tests | Afternoon |
-| `feat/k/eval` | The eval and the first saved run | End of day |
+| Branch | What it does | Contents | Merge by |
+|---|---|---|---|
+| `feat/f/config` | Holds every setting in one place, so the pipeline and the eval read the same values | `config.py` and the `__init__.py` files | First hour |
+| `feat/k/llm` | Connects the real LLM: sends a prompt, returns its reply | `call_real_llm(prompt)` in `pipeline/llm.py` | Before lunch |
+| `feat/f/pipeline` | Builds `answer(question, role)`: index, role filter, search, threshold, LLM call, citation check | `index.py`, `search.py`, `answer.py`, tests | Afternoon |
+| `feat/k/eval` | Scores `answer()` on the 15 questions and saves the run | The eval and the first saved run | End of day |
 
 ## Workflow
 
