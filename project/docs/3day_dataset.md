@@ -73,7 +73,7 @@ hr-045 is a near miss on purpose: it sits right next to a real policy (HR-POL-02
 | 12 | `HR-PRC-008_privacy-request-and-incident-handling-procedure.md` | Privacy Request and Incident Handling Procedure | HR only | Access pair hr-067 / hr-066 |
 | 13 | `HR-PRC-002_workplace-investigation-procedure.md` | Workplace Investigation Procedure | HR only | Access pair hr-040 / hr-049 |
 
-The corpus has four access levels (Employees < Managers < HR only < HR leadership); the 3-day build has two roles, Employee and HR. None of these 13 documents is Managers-only, so the open question of where Managers go doesn't affect this set. It does affect Stage 1 below, which includes the 9 Managers documents.
+The corpus has four access levels (Employees < Managers < HR only < HR leadership); the 3-day build has three roles, Employee, Manager and HR, with HR only and HR leadership both mapped to HR (see [3day_scope.md](3day_scope.md#decision-three-roles-with-manager-as-its-own-role)). None of these 13 documents is Managers-only and none of the 15 rows is asked by a Manager, so the Manager role doesn't affect this set. It does affect Stage 1 below, which includes the 9 Managers documents.
 
 ## Target numbers for Day 1
 
@@ -104,7 +104,7 @@ Once the baseline works, the test set grows in stages; the order and the rules f
 - **The threshold is picked on half the rows and reported on the other half.** On the 15-row set it's picked and scored on the same rows, which is fine for a Day 1 check but flatters the result. From Stage 1, split the rows in two (fixed, saved with the run): pick the threshold on one half and report every score on the other.
 - **The Day 1 target numbers no longer apply.** Each stage's first run becomes the baseline for that stage.
 - **Scores are reported per question type** (`kind` and `tags` in the gold set) as well as overall, so a technique that helps one type and hurts another shows up.
-- **Managers must be mapped** to Employee or HR before Stage 1, since the 9 Managers documents are then in the index.
+- **The Manager role comes into play:** the 9 Managers documents are in the index, and the Manager rows are scored as Manager, never as Employee or HR.
 
 ## Changing the set
 

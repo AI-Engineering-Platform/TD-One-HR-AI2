@@ -9,3 +9,12 @@ The eval scores the pipeline on the test set. Owned by Person B.
 - Every run saves to its own folder in [runs/](runs/), including per-question scores, traces, aggregate metrics and setup metadata.
 
 The eval script is created on Day 1 on a `feat/...` branch.
+
+## Run the Day 1 evaluation
+
+From the repository root, run `python -m project.pipeline.run_eval`. The runner
+selects the 15 cases listed in [docs/3day_dataset.md](../docs/3day_dataset.md),
+loads the index and permission register, calls `answer()` through the shared
+evaluator, and saves a uniquely named report folder under `runs/`. The
+`USE_REAL_LLM` setting in `project/config.py` determines whether the real LLM or
+the configured fake LLM is used.
