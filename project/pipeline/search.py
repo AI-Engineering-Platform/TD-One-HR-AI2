@@ -16,7 +16,7 @@ from project.pipeline.index import get_index
 
 
 def retrieve(question: str, role: str, k: int = TOP_K) -> list[dict[str, Any]]:
-    """The k chunks this role may see that best match the question, best first.
+    """Return the k chunks this role may see that best match the question, best first.
 
     Each result is the chunk record (chunk_id, doc_id, audience, text, start, end)
     plus ``score``, the cosine similarity between question and chunk.

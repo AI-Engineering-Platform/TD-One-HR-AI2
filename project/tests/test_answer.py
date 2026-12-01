@@ -1,32 +1,41 @@
 """answer(): threshold, citation check and the returned dictionary.
 
-Search and the LLM are replaced by fakes, so these tests need no corpus, model or API key.
+Search and the LLM are replaced by fakes, so these need no corpus, model or API key.
 """
+
+# ruff: noqa: D103  (test names say what each test checks)
 
 import json
 
 import pytest
 
-pytest.importorskip("project.pipeline.llm", reason="needs llm.py from feat-k-llm (PR #29)")
+from project.config import IDK_ANSWER, THRESHOLD
+from project.pipeline import answer as answer_module
 
-from project.config import IDK_ANSWER, THRESHOLD  # noqa: E402
-from project.pipeline import answer as answer_module  # noqa: E402
 
 CONTRACT = {"retrieved_ids", "top_score", "llm_called", "status", "answer", "citations", "dropped", "trace"}
 IDS = ["A.md::0000", "B.md::0003", "C.md::0001"]
 
 
 def fake_hits(top_score):
+    """Three search results, best first, the top one scoring top_score."""
     return [
-        {"chunk_id": cid, "doc_id": cid.split("::")[0], "audience": "Employee",
-         "text": f"passage {i}", "start": 0, "end": 9, "score": top_score - i / 100}
+        {
+            "chunk_id": cid,
+            "doc_id": cid.split("::")[0],
+            "audience": "Employee",
+            "text": f"passage {i}",
+            "start": 0,
+            "end": 9,
+            "score": top_score - i / 100,
+        }
         for i, cid in enumerate(IDS)
     ]
 
 
 @pytest.fixture
 def run(monkeypatch):
-    """Run answer() with fake search hits and a fixed LLM reply (None: the LLM must not be called)."""
+    """Run answer() with fake hits and a set LLM reply (None: LLM must not run)."""
 
     def _run(top_score, reply):
         def fake_llm(prompt):
@@ -45,6 +54,7 @@ def run(monkeypatch):
 
 
 def reply(citations, answer="Ten days.", not_stated=False):
+    """Build an LLM reply in the JSON format llm.py asks for."""
     return json.dumps({"answer": answer, "citations": citations, "not_stated": not_stated})
 
 

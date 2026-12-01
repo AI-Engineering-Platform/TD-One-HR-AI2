@@ -15,7 +15,7 @@ from project.pipeline.search import retrieve
 
 
 def fake_llm_reply(passages: list[str]) -> str:
-    """Stands in for the LLM when USE_REAL_LLM is False: answers from passage [1] and cites it.
+    """Stand in for the LLM when USE_REAL_LLM is False: answer from [1], cite it.
 
     It always answers, so it checks retrieval and the threshold, not answer quality.
     """
@@ -25,11 +25,11 @@ def fake_llm_reply(passages: list[str]) -> str:
 
 
 def answer(question: str, role: str) -> dict[str, Any]:
-    """Answer a question for a role. Returns the dictionary agreed in project/pipeline/README.md.
+    """Answer a question for a role, as the dictionary in project/pipeline/README.md.
 
-    status is "answered" or "idk". On "idk", answer holds the IDK_ANSWER wording, the same
-    for a question with no answer, a restricted one and a failed citation check, so it
-    never reveals that a restricted document exists.
+    status is "answered" or "idk". On "idk", answer holds the IDK_ANSWER wording: the
+    same for a question with no answer, a restricted one and a failed citation check,
+    so it never reveals that a restricted document exists.
     """
     hits = retrieve(question, role)
     retrieved_ids = [h["chunk_id"] for h in hits]

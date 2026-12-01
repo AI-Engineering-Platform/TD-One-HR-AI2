@@ -1,7 +1,8 @@
-"""Lets `pytest project/tests` import `project` and the gold set from the repository root."""
+"""Let `pytest project/tests` import `project` and the gold set from the repo root."""
 
 import sys
 from pathlib import Path
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 for path in (REPO_ROOT, REPO_ROOT / "hr_gold_set"):
