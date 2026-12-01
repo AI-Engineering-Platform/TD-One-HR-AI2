@@ -104,7 +104,7 @@ Agree these before anyone writes code:
 5. **Do Managers count as Employee or HR?** It changes no result on the 13 documents, but `config.py` needs one answer, and Day 2 indexes the 9 Managers documents.
 6. **Which LLM provider and model** the team credit covers. Person B confirms it in the first hour.
 7. **Working rules:**
-   - **Branches:** `3day-build` holds the planning docs only. Code goes on one branch per feature, named `feat/<initial>/<feature>` after whoever builds it (`f` for Frank, `k` for Kavitha; for example `feat/f/config`, `feat/k/llm`), each branched from `develop` and merged back through a pull request. Before Day 1, the gold set and these docs are merged into `develop`, so every feature branch starts with both.
+   - **Branches:** `3day-build` holds the planning docs only. Code goes on one branch per feature, named `feat-<initial>-<feature>` after whoever builds it (`f` for Frank, `k` for Kavitha; for example `feat-f-config`, `feat-k-llm`), each branched from `develop` and merged back through a pull request. Before Day 1, the gold set and these docs are merged into `develop`, so every feature branch starts with both.
    - Never commit `.env`.
    - Every setting lives in `config.py` only.
    - Every eval run saves to its own folder.
