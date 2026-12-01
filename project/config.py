@@ -59,14 +59,13 @@ DAY1_DOC_IDS = [
 DOC_IDS: list[str] | None = DAY1_DOC_IDS
 
 # --- Roles and access --------------------------------------------------------------
-ROLES = ("Employee", "HR")
+ROLES = ("Employee", "Manager", "HR")
 
 # Maps the register's `audience` column to the role that may see the document.
-# "Managers" -> "HR" is an assumption: the team decides it before Stage 1 indexes the
-# 9 Managers documents. It changes no result on the 13 Day 1 documents.
+# None of the 13 Day 1 documents is a Managers document, so Manager first matters in Stage 1.
 ROLE_OF_AUDIENCE = {
     "Employees": "Employee",
-    "Managers": "HR",
+    "Managers": "Manager",
     "HR only": "HR",
     "HR leadership": "HR",
 }
@@ -74,7 +73,8 @@ ROLE_OF_AUDIENCE = {
 # Which document roles each user role may see. Applied before ranking.
 VISIBLE_TO = {
     "Employee": {"Employee"},
-    "HR": {"Employee", "HR"},
+    "Manager": {"Employee", "Manager"},
+    "HR": {"Employee", "Manager", "HR"},
 }
 
 # --- Chunking ----------------------------------------------------------------------
