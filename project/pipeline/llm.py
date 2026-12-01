@@ -8,24 +8,14 @@ the pipeline map them back to the exact retrieved chunk IDs in ``answer.py``.
 from __future__ import annotations
 
 import json
-import re
-from dataclasses import dataclass
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
-
-from openai import OpenAI, OpenAIError
-
-from aieng.advanced_rag.models import request_params
-from aieng.advanced_rag.proxy import resolve_api_key, resolve_base_url
 
 from project.config import LLM_MAX_TOKENS, LLM_MODEL, LLM_TIMEOUT_SECONDS
 
 
 ABSTENTION_MESSAGE = "I couldn't find an answer in the documents available to your role."
-
-# The JSON object may be surrounded by prose or markdown fences.  This matcher
-# starts at the first object and the parser validates its key types below.
-_JSON_OBJECT_RE = re.compile(r"\{[^{}]*\}", re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -69,15 +59,26 @@ def parse_grounded_response(
     raw_response: str,
     retrieved_chunk_ids: Sequence[str],
 ) -> GroundedLLMResult:
-    """Parse JSON, map source numbers to chunk IDs, and drop invalid citations."""
-    match = _JSON_OBJECT_RE.search(raw_response or "")
-    if match is None:
+    """Map valid source numbers to chunk IDs and reject malformed citations."""
+    if not isinstance(raw_response, str):
         return GroundedLLMResult("", (), (), True)
 
     try:
-        payload = json.loads(match.group(0))
+        payload: Any = json.loads(raw_response)
     except json.JSONDecodeError:
-        return GroundedLLMResult("", (), (), True)
+        decoder = json.JSONDecoder()
+        payload = None
+        for start, character in enumerate(raw_response):
+            if character != "{":
+                continue
+            try:
+                candidate, _ = decoder.raw_decode(raw_response[start:])
+            except json.JSONDecodeError:
+                continue
+            if isinstance(candidate, dict):
+                payload = candidate
+                break
+
     if not isinstance(payload, dict):
         return GroundedLLMResult("", (), (), True)
 
@@ -92,13 +93,9 @@ def parse_grounded_response(
     valid_citations: list[str] = []
     dropped: list[int] = []
     for source_number in citations:
-        if isinstance(source_number, bool):
-            dropped.append(source_number)
-            continue
-        try:
-            number = int(source_number)
-        except (TypeError, ValueError):
-            continue
+        if isinstance(source_number, bool) or not isinstance(source_number, int):
+            return GroundedLLMResult("", (), tuple(dropped), True)
+        number = source_number
         if 1 <= number <= len(retrieved_chunk_ids):
             chunk_id = retrieved_chunk_ids[number - 1]
             if chunk_id not in valid_citations:
@@ -122,29 +119,28 @@ def call_real_llm(prompt: str) -> str:
     if not prompt.strip():
         raise ValueError("prompt must not be empty")
 
+    from openai import OpenAI, OpenAIError
+
+    from aieng.advanced_rag.pipeline.generate import ChatCompleter
+    from aieng.advanced_rag.proxy import resolve_api_key, resolve_base_url
+
     client_kwargs: dict[str, Any] = {
         "base_url": resolve_base_url(),
         "api_key": resolve_api_key(),
         "max_retries": 1,
         "timeout": LLM_TIMEOUT_SECONDS,
     }
-    client = OpenAI(**client_kwargs)
     try:
-        response = client.chat.completions.create(
-            model=LLM_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            **request_params(
+        with OpenAI(**client_kwargs) as client:
+            complete = ChatCompleter(
+                client,
                 LLM_MODEL,
                 max_tokens=LLM_MAX_TOKENS,
                 temperature=0.0,
-                thinking=False,
-            ),
-        )
+                disable_reasoning=True,
+            )
+            return complete(prompt).strip()
     except (OpenAIError, TimeoutError):
         # The answer pipeline converts this into the project-wide abstention.
         return ""
 
-    reply = (response.choices[0].message.content or "").strip()
-    if not reply:
-        return ""
-    return reply
