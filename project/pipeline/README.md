@@ -7,11 +7,11 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 | `index.py` | Loads the corpus, chunks it, tags each chunk's audience, embeds the chunks |
 | `search.py` | `retrieve(question, role, k)`: the audience filter **before** ranking, then dense search |
 | `answer.py` | `answer(question, role)`: threshold, one LLM call, citation check |
-| `llm.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
+| `llm_call.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
 
 ## Real LLM connection
 
-`llm.py` performs these steps:
+`llm_call.py` performs these steps:
 
 1. Receives a question and a sequence of passages retrieved by the dense pipeline.
 2. Rejects an empty question or an empty passage list.
@@ -21,16 +21,18 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 5. Requests a JSON response containing `answer`, `citations`, and `not_stated`.
 6. Loads the model, timeout, and token limit from `project/config.py`.
 7. Resolves the Vector proxy URL and API key through the bootcamp package.
-8. Sends the prompt to `Qwen3_6-35B-A3B` with zero temperature and reasoning
-   disabled.
-9. Reads the model reply or returns an empty result for API errors, timeouts,
-   malformed responses, or empty replies.
-10. Searches the reply for a JSON object and validates that `answer` is a string,
-    `citations` is a list, and `not_stated` is a boolean.
+8. Sends the prompt to the configured `LLM_MODEL` with zero temperature and
+   reasoning disabled.
+9. Uses `ChatCompleter` to collect token usage and report call timing to the
+   package meter, and returns an empty result for API errors, timeouts, or empty
+   completions.
+10. Extracts a JSON object even when it is surrounded by prose or fences, and
+    validates that `answer` is a string, `citations` is a list, and
+    `not_stated` is a boolean.
 11. Converts valid citation numbers into the retrieved chunk IDs at the matching
     positions.
-12. Records out-of-range or otherwise invalid citation numbers as dropped
-    citations.
+12. Records out-of-range integer citations as dropped; malformed citation types
+    cause an abstention rather than being coerced.
 13. Returns an abstention when `not_stated` is true, the answer is empty, or no
     citation resolves to a retrieved chunk.
 14. Otherwise returns the trimmed answer together with validated chunk IDs and
@@ -38,10 +40,12 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 15. Leaves the threshold decision and the final abstention wording to `answer.py`
     so all pipeline versions keep the same output contract.
 
-`llm.py` provides `call_real_llm(prompt)`, the Day 1 connection to the configured
-Qwen model. Its model, token limit and timeout come from `project/config.py`.
+`llm_call.py` provides `call_real_llm(prompt)`, the Day 1 connection to the
+configured model. Its model, token limit and timeout come from `project/config.py`.
 The function reads the Vector proxy URL and API key from the environment or the
-git-ignored `.env` file through the bootcamp package.
+git-ignored `.env` file through the bootcamp package. The OpenAI SDK is used as
+the transport for the proxy's OpenAI-compatible API; `ChatCompleter` records
+usage and call timing for evaluation.
 
 `build_grounded_prompt(question, passages)` labels retrieved passages `[1]`,
 `[2]`, and so on, and instructs the model to return only JSON:
@@ -54,19 +58,22 @@ git-ignored `.env` file through the bootcamp package.
 
 - extracts and validates a JSON object;
 - maps valid citation numbers to the corresponding retrieved chunk IDs;
+- rejects citation values that are not JSON integers (including booleans and
+  decimal numbers);
 - rejects fabricated source numbers;
 - returns an abstention when the model says `not_stated`, leaves no answer, or
   has no valid citation; and
 - never returns a claim with an invalid or missing citation.
 
 API errors, timeouts, empty replies and malformed JSON become an abstention
-rather than an exception. `answer.py` can then return the project-wide
+rather than an exception. Missing credentials remain an explicit configuration
+error. `answer.py` can then return the project-wide
 *"I couldn't find an answer in the documents available to your role."* message
 without revealing whether a restricted document exists.
 
 ## Integrating retrieval results
 
-`llm.py` does not perform retrieval itself. `answer.py` should pass the retrieved
+`llm_call.py` does not perform retrieval itself. `answer.py` should pass the retrieved
 chunks to it in this order:
 
 ```python
