@@ -7,7 +7,8 @@ Each run folder holds:
 | File | What it holds |
 | --- | --- |
 | `per_question.csv` | One row per question: retrieved IDs, top score, status, answer, citations, scores |
-| `summary.txt` | The totals: hit@5, context and answer leaks, threshold, no-answer rows caught, answerable rows refused, scores per question type |
-| `setup.json` | The settings used, including `PIPELINE`, and the corpus sha256 |
+| `traces.jsonl` | Evidence, citations and access findings for each question |
+| `summary.txt` / `summary.json` | Aggregate metrics, security result, efficiency and any baseline differences |
+| `setup.json` | The settings used, including dataset and corpus SHA-256 hashes, permissions, budgets and judge model |
 
 Commit every run you report: the saved runs are the evidence for the presentation, and the baseline run is the one later versions are compared with.
