@@ -93,7 +93,9 @@ THRESHOLD = 0.676
 # False: a fake LLM that cites the top chunk (checks the target numbers).
 # True: the real model through call_real_llm(). The key lives in .env, never here.
 USE_REAL_LLM = False
-LLM_MODEL = None  # set by Person B once the provider is confirmed
+LLM_MODEL = "Qwen3_6-35B-A3B"  # through the Vector proxy (URL and key in .env)
+LLM_MAX_TOKENS = 512  # enough for a short answer plus the JSON around it
+LLM_TIMEOUT_SECONDS = 60  # a slower reply counts as a failure: answer() says "I don't know"
 
 # --- Answers -----------------------------------------------------------------------
 # Shown whenever answer() can't answer.
