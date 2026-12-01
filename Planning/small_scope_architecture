@@ -1,0 +1,30 @@
+```
+flowchart TD
+    subgraph D1["Day 1"]
+        A["Documents (10-20)"] --> B["Chunking"]
+        B --> C["Embeddings"]
+        C --> S["Vector store (in-memory)"]
+        G["Gold Q&A set"]
+    end
+
+    subgraph D2["Day 2"]
+        Q["Question + role"] --> F["Audience filter"]
+        S --> R["Similarity search"]
+        F --> R
+        R --> P["Prompt assembly"]
+        P --> L["LLM call"]
+        L --> J["Parsed answer + citations"]
+        J --> V["Citation check"]
+        V -->|"valid"| OK["Final answer"]
+        V -->|"invalid/missing"| DG["Downgrade to unknown"]
+        G --> EV["Eval script"]
+        OK -.-> EV
+        DG -.-> EV
+        EV --> M["Hit rate + answer comparison"]
+    end
+
+    subgraph D3["Day 3"]
+        OK --> UI["Chat UI"]
+        DG --> UI
+    end
+```
