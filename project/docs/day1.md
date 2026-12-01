@@ -2,6 +2,20 @@
 
 **Frank is Person A (pipeline) and Kavitha is Person B (data, eval, LLM).** Every branch starts from `develop` and is merged back through a pull request. Tasks are in [3day_plan.md](3day_plan.md#day-1-the-baseline).
 
+## Before you start
+
+The gold set is in this repo (`hr_gold_set/`), but the HR documents are in a separate repo and stored as a zip. Clone it next to this repo and unzip it. Run from the folder that holds `TD-One-HR-AI2`:
+
+```bash
+git clone https://github.com/rouzbeh-afrasiabi/the_bank_hr_corpus.git
+cd the_bank_hr_corpus
+unzip The_Bank_HR_Corpus_CC_BY_SA_4.0.zip -d extracted
+```
+
+`config.py` finds it there. If you put it anywhere else, set `HR_CORPUS_DIR` to the `hr_documents_CC_BY_SA_4.0` folder.
+
+## Branches
+
 | Branch | What it does | Contents | Merge by |
 |---|---|---|---|
 | `feat-f-config` | Holds every setting in one place, so the pipeline and the eval read the same values | `config.py` and the `__init__.py` files | First hour |
