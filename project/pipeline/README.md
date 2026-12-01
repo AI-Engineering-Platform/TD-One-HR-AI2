@@ -7,8 +7,8 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 | `index.py` | Loads the corpus, chunks it, tags each chunk's audience, embeds the chunks |
 | `search.py` | `retrieve(question, role, k)`: the audience filter **before** ranking, then dense search |
 | `answer.py` | `answer(question, role)`: threshold, one LLM call, citation check |
-| `eval.py` | Runs retrieval-only or end-to-end evaluation, scores metrics, checks access, and saves run reports |
 | `llm.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
+| `eval.py` | Runs retrieval-only or end-to-end evaluation, scores metrics, checks access, and saves run reports |
 
 ## Real LLM connection
 
