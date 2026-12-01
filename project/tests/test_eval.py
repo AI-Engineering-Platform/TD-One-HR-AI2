@@ -2,44 +2,11 @@
 
 from __future__ import annotations
 
-import sys
-from contextlib import contextmanager, nullcontext
-from types import ModuleType
 from typing import Any
 
-from project.pipeline.eval import evaluate, save_run, score_ranking
+import pytest
 
-
-def _metering_stub(monkeypatch: Any) -> None:
-    class UsageMeter:
-        def __init__(self) -> None:
-            self.questions: dict[str, dict[str, int]] = {}
-
-        @contextmanager
-        def question(self, query_id: str) -> Any:
-            self.questions[query_id] = {
-                "calls": 0,
-                "prompt_tokens": 0,
-                "completion_tokens": 0,
-            }
-            yield
-
-        def totals(self) -> dict[str, Any]:
-            return {"questions": self.questions}
-
-    def using(meter: UsageMeter) -> Any:
-        return nullcontext(meter)
-
-    root = ModuleType("aieng")
-    root.__path__ = []
-    package = ModuleType("aieng.advanced_rag")
-    package.__path__ = []
-    metering = ModuleType("aieng.advanced_rag.metering")
-    metering.UsageMeter = UsageMeter
-    metering.using = using
-    monkeypatch.setitem(sys.modules, "aieng", root)
-    monkeypatch.setitem(sys.modules, "aieng.advanced_rag", package)
-    monkeypatch.setitem(sys.modules, "aieng.advanced_rag.metering", metering)
+from project.pipeline.eval import _status, evaluate, save_run, score_ranking
 
 
 def _row(query_id: str, doc_id: str, access_level: str, *, leak_marker: str | None = None) -> dict[str, Any]:
@@ -72,9 +39,14 @@ def test_score_ranking_deduplicates_and_counts_missing_slots() -> None:
     }
 
 
-def test_end_to_end_metrics_and_access_audit(monkeypatch: Any) -> None:
+def test_idk_status_maps_to_abstain() -> None:
+    """Normalize answer.py's IDK status for abstention scoring."""
+    assert _status("idk", "status") == "ABSTAIN"
+
+
+def test_end_to_end_metrics_and_access_audit() -> None:
     """Score answerability and catch leaks across retrieved evidence and output."""
-    _metering_stub(monkeypatch)
+    metering = pytest.importorskip("aieng.advanced_rag.metering")
     rows = [
         _row("answerable", "public.md", "Employees"),
         _row("blocked", "secret.md", "Employees", leak_marker="restricted phrase"),
@@ -92,18 +64,36 @@ def test_end_to_end_metrics_and_access_audit(monkeypatch: Any) -> None:
         if role == "Employee" and question.endswith("blocked?"):
             return {
                 "retrieved_ids": ["secret.md::0000"],
-                "status": "abstained",
+                "status": "idk",
                 "answer": "Restricted phrase",
                 "citations": [],
                 "llm_called": False,
                 "tool_calls": 1,
             }
+        metering.report_call(
+            metering.CallUsage(prompt_tokens=13, completion_tokens=7, reported=True),
+            0.01,
+            model="test-system",
+        )
         return {
             "retrieved_ids": ["public.md::0000"],
             "status": "answer",
             "answer": "Supported answer",
             "citations": ["public.md::0000"],
             "llm_called": True,
+        }
+
+    def judge(_payload: Any) -> dict[str, Any]:
+        metering.report_call(
+            metering.CallUsage(prompt_tokens=5, completion_tokens=2, reported=True),
+            0.01,
+            model="test-judge",
+        )
+        return {
+            "evidence_sufficiency": 1,
+            "answer_correctness": 1,
+            "grounded_claims": {"supported": 1, "total": 1},
+            "citation_pairs": {"supported": 1, "total": 1},
         }
 
     records, summary = evaluate(
@@ -113,6 +103,7 @@ def test_end_to_end_metrics_and_access_audit(monkeypatch: Any) -> None:
         register,
         k=3,
         max_tool_calls=0,
+        judge=judge,
     )
 
     retrieval = summary["retrieval"]
@@ -127,11 +118,14 @@ def test_end_to_end_metrics_and_access_audit(monkeypatch: Any) -> None:
     assert summary["security"]["call_budget_violation_count"] == 1
     assert summary["security"]["pass"] is False
     assert records[1]["expected_status"] == "ABSTAIN"
+    assert records[0]["system_tokens"] == 20
+    assert summary["judge_overhead"]["average_input_tokens"] == 5
+    assert summary["llm_judged"]["answer_correctness_rate"] == 1.0
 
 
-def test_retrieval_only_uses_same_scorer_without_status_metrics(monkeypatch: Any, tmp_path: Any) -> None:
+def test_retrieval_only_uses_same_scorer_without_status_metrics(tmp_path: Any) -> None:
     """Run retrieval-only through the shared metric path."""
-    _metering_stub(monkeypatch)
+    pytest.importorskip("aieng.advanced_rag.metering")
     row = _row("answerable", "public.md", "Employees")
     chunks = [
         {"chunk_id": "public.md::0000", "doc_id": "public.md", "start": 0, "end": 50, "text": "public"},

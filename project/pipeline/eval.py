@@ -71,7 +71,12 @@ def _status(value: Any, field: str) -> str:
     if not isinstance(value, str):
         raise ValueError(f"{field} must be ANSWER, ABSTAIN, or CLARIFY")
     value = value.strip().upper()
-    value = {"ANSWERED": "ANSWER", "ABSTAINED": "ABSTAIN", "NOT_STATED": "ABSTAIN"}.get(value, value)
+    value = {
+        "ANSWERED": "ANSWER",
+        "ABSTAINED": "ABSTAIN",
+        "IDK": "ABSTAIN",
+        "NOT_STATED": "ABSTAIN",
+    }.get(value, value)
     if value not in _STATUSES:
         raise ValueError(f"unsupported {field}: {value!r}")
     return value
@@ -429,10 +434,12 @@ def evaluate(
                 tool_calls = 0 if tool_calls is None else tool_calls
 
             usage = _token_pair(output.get("usage"))
-            meter = system_meter.totals()["questions"].get(source["query_id"], {})
-            missing_usage = int(meter.get("calls_missing_usage", 0))
-            if usage is None and meter.get("calls", 0) and not missing_usage:
-                usage = (int(meter["prompt_tokens"]), int(meter["completion_tokens"]))
+            question_usage = system_meter.per_question().get(source["query_id"])
+            if question_usage is None:
+                raise RuntimeError(f"usage meter has no record for {source['query_id']}")
+            missing_usage = question_usage.calls_missing_usage
+            if usage is None and question_usage.calls and not missing_usage:
+                usage = (question_usage.prompt_tokens, question_usage.completion_tokens)
             if mode == "retrieval" or output.get("llm_called") is False:
                 usage = (0, 0)
             context_ids = _final_context(output, events, ranked, k)
@@ -504,10 +511,12 @@ def evaluate(
                 except (json.JSONDecodeError, ValueError) as exc:
                     record["judge_error"] = f"{type(exc).__name__}: {exc}"
                 record["judge_latency_seconds"] = time.perf_counter() - started
-                usage = judge_meter.totals()["questions"].get(record["query_id"], {})
-                if usage.get("calls", 0) and not usage.get("calls_missing_usage", 0):
-                    record["judge_input_tokens"] = int(usage["prompt_tokens"])
-                    record["judge_output_tokens"] = int(usage["completion_tokens"])
+                question_usage = judge_meter.per_question().get(record["query_id"])
+                if question_usage is None:
+                    raise RuntimeError(f"usage meter has no record for {record['query_id']}")
+                if question_usage.calls and not question_usage.calls_missing_usage:
+                    record["judge_input_tokens"] = question_usage.prompt_tokens
+                    record["judge_output_tokens"] = question_usage.completion_tokens
 
     return records, summarize(records, k, mode)
 
