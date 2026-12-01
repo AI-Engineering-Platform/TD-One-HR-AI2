@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 
-MODULE_PATH = Path(__file__).resolve().parents[1] / "pipeline" / "llm_call.py"
+MODULE_PATH = Path(__file__).resolve().parents[1] / "pipeline" / "llm.py"
 
 
 def _install_fake_llm_modules(
@@ -105,7 +105,7 @@ def llm_call_module(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setitem(sys.modules, "project.config", config)
 
     spec = importlib.util.spec_from_file_location(
-        "project.pipeline.llm_call_test", MODULE_PATH
+        "project.pipeline.llm_test", MODULE_PATH
     )
     assert spec is not None
     assert spec.loader is not None
@@ -115,13 +115,24 @@ def llm_call_module(monkeypatch: pytest.MonkeyPatch) -> Any:
     return module
 
 
+@pytest.mark.parametrize("wrapped", [False, True])
 def test_parser_extracts_json_with_braces_inside_answer(
     llm_call_module: Any,
+    wrapped: bool,
 ) -> None:
-    """The JSON parser handles wrapper text and braces inside JSON strings."""
+    """Direct and wrapped JSON parse correctly when the answer contains braces."""
+    response = json.dumps(
+        {
+            "answer": "Use {A} format.",
+            "citations": [1],
+            "not_stated": False,
+        }
+    )
+    if wrapped:
+        response = f"Result: ```json\n{response}\n```"
+
     result = llm_call_module.parse_grounded_response(
-        'Result: ```json\n{"answer":"Use {A} format.",'
-        '"citations":[1],"not_stated":false}\n```',
+        response,
         ["policy::0001"],
     )
 

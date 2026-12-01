@@ -63,19 +63,23 @@ def parse_grounded_response(
     if not isinstance(raw_response, str):
         return GroundedLLMResult("", (), (), True)
 
-    decoder = json.JSONDecoder()
-    payload: Any = None
-    for start, character in enumerate(raw_response):
-        if character != "{":
-            continue
-        try:
-            candidate, _ = decoder.raw_decode(raw_response[start:])
-        except json.JSONDecodeError:
-            continue
-        if isinstance(candidate, dict):
-            payload = candidate
-            break
-    if payload is None:
+    try:
+        payload: Any = json.loads(raw_response)
+    except json.JSONDecodeError:
+        decoder = json.JSONDecoder()
+        payload = None
+        for start, character in enumerate(raw_response):
+            if character != "{":
+                continue
+            try:
+                candidate, _ = decoder.raw_decode(raw_response[start:])
+            except json.JSONDecodeError:
+                continue
+            if isinstance(candidate, dict):
+                payload = candidate
+                break
+
+    if not isinstance(payload, dict):
         return GroundedLLMResult("", (), (), True)
 
     answer = payload.get("answer")

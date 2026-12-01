@@ -7,11 +7,11 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 | `index.py` | Loads the corpus, chunks it, tags each chunk's audience, embeds the chunks |
 | `search.py` | `retrieve(question, role, k)`: the audience filter **before** ranking, then dense search |
 | `answer.py` | `answer(question, role)`: threshold, one LLM call, citation check |
-| `llm_call.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
+| `llm.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
 
 ## Real LLM connection
 
-`llm_call.py` performs these steps:
+`llm.py` performs these steps:
 
 1. Receives a question and a sequence of passages retrieved by the dense pipeline.
 2. Rejects an empty question or an empty passage list.
@@ -40,8 +40,9 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 15. Leaves the threshold decision and the final abstention wording to `answer.py`
     so all pipeline versions keep the same output contract.
 
-`llm_call.py` provides `call_real_llm(prompt)`, the Day 1 connection to the
-configured model. Its model, token limit and timeout come from `project/config.py`.
+`llm.py` provides `call_real_llm(prompt)`, the Day 1 connection to the
+model set by `LLM_MODEL` in `project/config.py`. The token limit and timeout
+also come from that config.
 The function reads the Vector proxy URL and API key from the environment or the
 git-ignored `.env` file through the bootcamp package. The OpenAI SDK is used as
 the transport for the proxy's OpenAI-compatible API; `ChatCompleter` records
@@ -73,7 +74,7 @@ without revealing whether a restricted document exists.
 
 ## Integrating retrieval results
 
-`llm_call.py` does not perform retrieval itself. `answer.py` should pass the retrieved
+`llm.py` does not perform retrieval itself. `answer.py` should pass the retrieved
 chunks to it in this order:
 
 ```python
