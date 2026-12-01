@@ -17,7 +17,7 @@ What the stages and techniques are, and the rules for keeping one, are in [3day_
 
 ## The two tracks
 
-The work splits into two tracks that meet at one function, `answer(question, role)`. Kavitha and Frank each take one track at kickoff and keep it for the three days.
+The work splits into two tracks that meet at one function, `answer(question, role)`. Kavitha and Frank switch tracks each day, so both work on both sides of `answer()`. Each day's branches and pull requests belong to whoever holds the track that day.
 
 - **Person A, the pipeline:** everything inside `answer()`: index, search, the LLM call, and each new technique behind the `PIPELINE` setting.
 - **Person B, data, eval, LLM:** everything that judges `answer()` from outside: the test set for each stage, the eval, the LLM connection and the prompt.
@@ -34,7 +34,13 @@ Fixing what `answer()` takes and returns at kickoff lets both start without wait
 
 The Day 1 target numbers in [3day_dataset.md](3day_dataset.md) check A's code: if `answer()` reproduces them, the index, filter, search and threshold are right.
 
-**Kavitha:** Person ___ · **Frank:** Person ___ (fill in at kickoff)
+| | **Person A: pipeline** | **Person B: data, eval, LLM** |
+|---|---|---|
+| Day 1 | Frank | Kavitha |
+| Day 2 | Kavitha | Frank |
+| Day 3 | Frank | Kavitha |
+
+The switch happens at the start of each day, once the previous day's work is merged into `develop`. Whoever takes over a track reads the previous day's pull requests first. Day 1's branches and order are in [day1.md](day1.md).
 
 ## Code we reuse
 
@@ -84,7 +90,7 @@ Two sources. [harness_v1.ipynb](../experiments/harness_v1.ipynb) compares four s
 
 Agree these before anyone writes code:
 
-1. **Who takes which track** (above).
+1. **The track rotation** (above): Frank is Person A and Kavitha is Person B on Day 1.
 2. **Repo layout** (the folders already exist, each with a README; see [project/README.md](../README.md)): `project/config.py` (every setting, read by the pipeline and the eval), `project/pipeline/` (pipeline code), `project/eval/` (eval script) with `project/eval/runs/` (one folder per run, committed), `project/tests/` (pipeline tests), `project/app/` (UI, later). To agree: the eval imports `answer()` as `from project.pipeline.answer import answer`, run from the repo root (the first code PR adds the `__init__.py` files).
 3. **The chunk record:** `chunk_id` (`"{doc_id}::{i:04d}"`), `doc_id`, `audience`, `text`, `start`, `end`.
 4. **The `answer()` contract.** The eval and the UI call only this function, so both tracks can build against it from the first hour:
@@ -98,7 +104,7 @@ Agree these before anyone writes code:
 5. **Do Managers count as Employee or HR?** It changes no result on the 13 documents, but `config.py` needs one answer, and Day 2 indexes the 9 Managers documents.
 6. **Which LLM provider and model** the team credit covers. Person B confirms it in the first hour.
 7. **Working rules:**
-   - **Branches:** `3day-build` holds the planning docs only. Code goes on one branch per feature (for example `feat/index`, `feat/eval`, `feat/hybrid-rerank`, `feat/agentic`), each branched from `develop` and merged back through a pull request. Before Day 1, the gold set and these docs are merged into `develop`, so every feature branch starts with both.
+   - **Branches:** `3day-build` holds the planning docs only. Code goes on one branch per feature, named `feat/<initial>/<feature>` after whoever builds it (`f` for Frank, `k` for Kavitha; for example `feat/f/config`, `feat/k/llm`), each branched from `develop` and merged back through a pull request. Before Day 1, the gold set and these docs are merged into `develop`, so every feature branch starts with both.
    - Never commit `.env`.
    - Every setting lives in `config.py` only.
    - Every eval run saves to its own folder.

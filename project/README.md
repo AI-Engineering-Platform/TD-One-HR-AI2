@@ -19,4 +19,5 @@ The gold set and its scoring functions are in [hr_gold_set/](../hr_gold_set/), o
 - The eval and the UI call only `answer(question, role)`, never the pipeline's internals.
 - Every setting lives in `config.py` only. Docs cite it; they don't redefine it.
 - Never commit `.env` (it holds the LLM key and is git-ignored).
-- Code goes on a `feat/...` branch from `develop`, merged through a pull request.
+- Code goes on a `feat/<initial>/<feature>` branch from `develop` (for example `feat/f/config`), merged through a pull request.
+- Person A and Person B switch each day: Frank is A and Kavitha is B on Day 1 (see [docs/3day_plan.md](docs/3day_plan.md#the-two-tracks)).
