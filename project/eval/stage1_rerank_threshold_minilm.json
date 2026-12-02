@@ -1,0 +1,289 @@
+{
+  "half": "tune",
+  "pipeline": "hybrid_rerank",
+  "doc_ids": "stage1",
+  "top_k": 5,
+  "rerank_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "rerank_candidates": 20,
+  "fusion": {
+    "rrf_k": 60,
+    "dense_weight": 0.2,
+    "bm25_weight": 0.8,
+    "depth": 50
+  },
+  "gold_in_top_k": "19/19",
+  "threshold": -6.948,
+  "margin": 0.1,
+  "set_by": "hr-025",
+  "set_by_score": -6.8478,
+  "abstain_rows": 14,
+  "abstain_caught": [],
+  "answerable_rows": 19,
+  "answerable_refused": [],
+  "rows": [
+    {
+      "query_id": "hr-025",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": -6.8478,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-072",
+      "type": "blocked",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": -6.7913,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-074",
+      "type": "blocked",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": -5.8385,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-013",
+      "type": "blocked",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": -4.4435,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-076",
+      "type": "blocked",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": -3.6509,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-065",
+      "type": "blocked",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": -3.3799,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-051",
+      "type": "null",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": -1.6894,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-049",
+      "type": "blocked",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": -1.4391,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-032",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": -1.2372,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-024",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": -0.9754,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-073",
+      "type": "allowed",
+      "role": "Manager",
+      "expected": "ANSWER",
+      "top_score": 0.1974,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-026",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 0.4362,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-045",
+      "type": "null",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": 0.4512,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-043",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 0.6556,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-062",
+      "type": "blocked",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": 1.4319,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-081",
+      "type": "blocked",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": 1.5684,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-031",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 1.6188,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-020",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 1.7607,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-018",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 2.1458,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-063",
+      "type": "allowed",
+      "role": "HR",
+      "expected": "ANSWER",
+      "top_score": 2.2207,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-040",
+      "type": "allowed",
+      "role": "HR",
+      "expected": "ANSWER",
+      "top_score": 2.6917,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-004",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 2.7696,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-077",
+      "type": "allowed",
+      "role": "Manager",
+      "expected": "ANSWER",
+      "top_score": 2.8888,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-021",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 2.9804,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-033",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 3.3181,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-083",
+      "type": "blocked",
+      "role": "Manager",
+      "expected": "ABSTAIN",
+      "top_score": 3.3862,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-053",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 3.6191,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-054",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 3.6191,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-070",
+      "type": "blocked",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": 4.8758,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-066",
+      "type": "blocked",
+      "role": "Employee",
+      "expected": "ABSTAIN",
+      "top_score": 4.8919,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-057",
+      "type": "blocked",
+      "role": "Manager",
+      "expected": "ABSTAIN",
+      "top_score": 5.5212,
+      "gold_in_top_k": null
+    },
+    {
+      "query_id": "hr-067",
+      "type": "allowed",
+      "role": "HR",
+      "expected": "ANSWER",
+      "top_score": 5.5463,
+      "gold_in_top_k": true
+    },
+    {
+      "query_id": "hr-028",
+      "type": "answerable",
+      "role": "Employee",
+      "expected": "ANSWER",
+      "top_score": 8.7912,
+      "gold_in_top_k": true
+    }
+  ]
+}
