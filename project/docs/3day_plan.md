@@ -135,7 +135,7 @@ Agree these before anyone writes code:
 - Dropping `start`/`end` from chunks: hit@5 can't be scored.
 - Committing `.env`.
 - The eval calling anything except `answer()`.
-- The corpus changing without anyone noticing: it's in another repo, a changed file moves the gold offsets, and hit@5 drops with no error.
+- The corpus changing without anyone noticing: a changed file moves the gold offsets, and hit@5 drops with no error. Never edit `data/hr_corpus/` (see its README).
 
 ## Day 2: more data, then hybrid + reranker
 

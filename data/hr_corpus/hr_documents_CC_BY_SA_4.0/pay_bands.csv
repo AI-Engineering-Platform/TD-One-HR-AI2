@@ -1,0 +1,10 @@
+band,level_title,example_roles,canada_min_cad,canada_mid_cad,canada_max_cad,us_min_usd,us_mid_usd,us_max_usd,aip_target_pct,overtime_eligible
+1,Associate Support,"Teller; Customer Service Representative I; Operations Clerk",38000,46000,54000,36000,44000,52000,5,"Yes (Canada non-managerial; US if non-exempt)"
+2,Associate,"Financial Services Representative; Customer Service Representative II; Payments Processor",44000,54000,64000,43000,52000,62000,5,"Yes (Canada non-managerial; US if non-exempt)"
+3,Professional,"Analyst; Advisor; HR Coordinator; Underwriter I",56000,70000,84000,55000,68000,82000,5,"Yes (Canada non-managerial; US if non-exempt)"
+4,Senior Professional,"Senior Analyst; Senior Advisor; HR Generalist; Business Analyst",72000,90000,108000,70000,88000,106000,8,"Yes in Canada if non-managerial; US generally exempt, some non-exempt"
+5,Team Lead / Manager I,"Branch Manager; Team Lead; Senior Specialist; HR Business Partner I",90000,112000,134000,88000,110000,132000,10,No
+6,Manager II / Senior Manager,"Senior Manager; Regional Manager; Principal Specialist; HR Business Partner II",112000,140000,168000,110000,138000,166000,15,No
+7,Director,"Director; Head of a Function; Senior Principal",140000,175000,210000,138000,172000,206000,20,No
+8,Senior Director / Vice President,"Vice President; Senior Director",180000,225000,270000,175000,220000,265000,30,No
+9,Senior Vice President,"Senior Vice President; Managing Director",240000,300000,360000,235000,295000,355000,45,No

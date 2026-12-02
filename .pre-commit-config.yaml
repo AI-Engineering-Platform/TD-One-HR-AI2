@@ -1,3 +1,6 @@
+# The HR corpus is stored byte for byte; whitespace and line-ending fixers would change it.
+exclude: ^data/hr_corpus/
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0  # Use the ref you want to point at

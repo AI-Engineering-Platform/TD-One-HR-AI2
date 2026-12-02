@@ -2,7 +2,7 @@
 
 96 questions with reference answers, gold and equivalent evidence, and the identity of the person asking. They score retrieval, answering, abstention ("not stated"), stale answers and access leaks on the corpus. 45 of them are access tests: 30 blocked rows and 15 allowed rows. The set is capped at 100 rows; `build_gold_set.py` stops if it grows past that.
 
-The corpus these questions are drawn from (the extracted `hr_documents_CC_BY_SA_4.0/` folder) is in the public repository [rouzbeh-afrasiabi/the_bank_hr_corpus](https://github.com/rouzbeh-afrasiabi/the_bank_hr_corpus). It will later be uploaded to the Vector Institute platform, where it can be accessed through an API.
+The corpus these questions are drawn from (the extracted `hr_documents_CC_BY_SA_4.0/` folder) is in the public repository [rouzbeh-afrasiabi/the_bank_hr_corpus](https://github.com/rouzbeh-afrasiabi/the_bank_hr_corpus); TD-One-HR-AI2 keeps an unchanged copy in [data/hr_corpus/](../data/hr_corpus/README.md). It will later be uploaded to the Vector Institute platform, where it can be accessed through an API.
 
 | File | Questions | What it holds |
 | --- | ---: | --- |
@@ -125,7 +125,13 @@ The answers still need a human review: read `gold_set_review.md` against the cit
 
 ## Rebuild
 
-The script reads the extracted corpus. Get it from the public repository [rouzbeh-afrasiabi/the_bank_hr_corpus](https://github.com/rouzbeh-afrasiabi/the_bank_hr_corpus) until it is available through the Vector Institute API, then point the script at it:
+The script reads the extracted corpus. In TD-One-HR-AI2 it finds the copy in `data/hr_corpus/` with no arguments:
+
+```bash
+python3 hr_gold_set/build_gold_set.py
+```
+
+Elsewhere, get the corpus from the public repository [rouzbeh-afrasiabi/the_bank_hr_corpus](https://github.com/rouzbeh-afrasiabi/the_bank_hr_corpus) until it is available through the Vector Institute API, then point the script at it:
 
 ```bash
 git clone https://github.com/rouzbeh-afrasiabi/the_bank_hr_corpus.git ~/the_bank_hr_corpus
@@ -133,7 +139,7 @@ cd ~/the_bank_hr_corpus && unzip The_Bank_HR_Corpus_CC_BY_SA_4.0.zip -d extracte
 python3 hr_gold_set/build_gold_set.py --corpus ~/the_bank_hr_corpus/extracted
 ```
 
-The script finds the corpus folder from `--corpus`, then the `HR_CORPUS_DIR` environment variable, then `../extracted/...` next to this folder (where it sits in the corpus repository). The path may be the `hr_documents_CC_BY_SA_4.0/` folder itself or any folder above it. The script rewrites the JSONL files and the review sheet only if every check passes.
+The script finds the corpus folder from `--corpus`, then the `HR_CORPUS_DIR` environment variable, then `../data/hr_corpus/...` (where it sits in TD-One-HR-AI2), then `../extracted/...` next to this folder (where it sits in the corpus repository). The path may be the `hr_documents_CC_BY_SA_4.0/` folder itself or any folder above it. The script rewrites the JSONL files and the review sheet only if every check passes.
 
 To index only the 262 corpus documents, filter `load_folder` by the file names in `policy_register.csv`, or use the corpus README's `PATTERNS`. Otherwise the folder's README (which lists the changed values) and licence file are indexed too.
 

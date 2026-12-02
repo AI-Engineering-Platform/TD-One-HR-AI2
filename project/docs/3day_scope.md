@@ -173,7 +173,7 @@ sequenceDiagram
 - Every chunk carries `chunk_id` (for citations) and `audience` (for the filter).
 - **Citation check:** drop cited IDs that weren't retrieved; keep the answer if at least one is valid; no valid citation or unparseable JSON → "I don't know".
 - **Eval:** hit@k is scored on retrieved chunk IDs; the access tests check that HR-only text never appears in an Employee answer; the null questions (no answer in the documents) must return "I don't know" with the LLM skipped, which tests the score threshold.
-- **Corpus check:** the corpus lives in another repo (`the_bank_hr_corpus`, unzipped next to this repo, or wherever `HR_CORPUS_DIR` points), and the gold set marks answers by character offsets in it. Loading stops with an error if the folder or any listed document is missing, or if any gold quote no longer sits at its offsets. Each eval run records a sha256 of the corpus text, since the corpus repo's git commit doesn't cover the unzipped files.
+- **Corpus check:** the corpus is stored byte for byte in [data/hr_corpus/](../../data/hr_corpus/README.md) (or wherever `HR_CORPUS_DIR` points), and the gold set marks answers by character offsets in it. Loading stops with an error if the folder or any listed document is missing, or if any gold quote no longer sits at its offsets. Each eval run records a sha256 of the corpus text, since the corpus repo's git commit doesn't cover the unzipped files.
 - **"I don't know" wording in the UI:** *"I couldn't find an answer in the documents available to your role."* The same message is used for null questions, restricted questions and failed citation checks.
 
 ## Decision: no "Access restricted" badge

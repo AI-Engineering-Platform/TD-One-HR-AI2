@@ -1,0 +1,13 @@
+contact,purpose,phone,email,hours,owning_document
+HR Connect,General HR help (English and French),1-800-555-0142,hrconnect@bank.example,Mon-Fri 8:00-20:00 Eastern; closed Bank holidays,HR-GDE-004
+Manager Hotline,Managers only; response within 4 business hours,1-800-555-0143,,Mon-Fri 8:00-20:00 Eastern,HR-GDE-004
+Speak-Up Line,"Confidential reporting, anonymous option, run by Clearline",1-800-555-0177,ethics@bank.example,"24 hours, 7 days",HR-POL-022
+Corporate Security,Emergencies and violence (call 911 first),1-800-555-0119,,"24 hours, 7 days",HR-POL-005
+Security Operations Centre,Lost devices and suspected incidents (report within 1 hour),1-800-555-0155,soc@bank.example,"24 hours, 7 days",HR-POL-017
+Wellspring Support Program,Employee and family assistance program; up to 8 sessions per issue per year,1-800-555-0166,,"24 hours, 7 days",HR-GDE-001
+Evergreen Retirement Services,Pension and 401(k) recordkeeper,1-800-555-0188,,,HR-GDE-002
+Maplewood Benefits claims line,Insurance carrier and claims,1-800-555-0190,,,HR-GDE-001
+Privacy Office,Personal information requests and incidents,,privacy@bank.example,,HR-POL-016
+Accessibility Office,Accessibility feedback,,accessibility@bank.example,,HR-POL-018
+Accommodations,Accommodation requests,,accommodations@bank.example,,HR-POL-018
+Ombuds Office,"Independent, confidential, informal",,ombuds@bank.example,,HR-GDE-004

@@ -1,0 +1,54 @@
+doc_id,job_id,title,band,job_family,reports_to,canada_min_cad,canada_max_cad,us_min_usd,us_max_usd,incentive_target_pct,incentive_plan,overtime_eligible_canada,flsa_class_us,work_arrangement
+JD-1001_teller.md,JD-1001,Teller,1,Retail Banking,Branch Manager,38000,54000,36000,52000,5,Annual Incentive Plan,Yes,Non-exempt,On-site
+JD-1002_customer-service-representative-i.md,JD-1002,Customer Service Representative I,1,Retail Banking,"Team Lead, Contact Centre",38000,54000,36000,52000,5,Annual Incentive Plan,Yes,Non-exempt,On-site
+JD-1003_customer-service-representative-ii.md,JD-1003,Customer Service Representative II,2,Retail Banking,"Team Lead, Contact Centre",44000,64000,43000,62000,5,Annual Incentive Plan,Yes,Non-exempt,On-site
+JD-1004_financial-services-representative.md,JD-1004,Financial Services Representative,2,Retail Banking,Branch Manager,44000,64000,43000,62000,5,Annual Incentive Plan,Yes,Non-exempt,On-site
+JD-1005_personal-banking-advisor.md,JD-1005,Personal Banking Advisor,3,Retail Banking,Branch Manager,56000,84000,55000,82000,8,Advisor and Sales Incentive Plan,Yes,Non-exempt,On-site
+JD-1006_mortgage-specialist.md,JD-1006,Mortgage Specialist,4,Retail Banking,"Regional Manager, Retail",72000,108000,70000,106000,12,Advisor and Sales Incentive Plan,Yes,Non-exempt,On-site
+JD-1007_senior-personal-banking-advisor.md,JD-1007,Senior Personal Banking Advisor,4,Retail Banking,Branch Manager,72000,108000,70000,106000,10,Advisor and Sales Incentive Plan,Yes,Exempt,On-site
+JD-1008_assistant-branch-manager.md,JD-1008,Assistant Branch Manager,5,Retail Banking,Branch Manager,90000,134000,88000,132000,10,Annual Incentive Plan,No,Exempt,On-site
+JD-1009_branch-manager.md,JD-1009,Branch Manager,5,Retail Banking,"Regional Manager, Retail",90000,134000,88000,132000,10,Annual Incentive Plan,No,Exempt,On-site
+JD-1010_regional-manager-retail.md,JD-1010,"Regional Manager, Retail",6,Retail Banking,"Director, Retail Distribution",112000,168000,110000,166000,15,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1011_director-retail-distribution.md,JD-1011,"Director, Retail Distribution",7,Retail Banking,"Vice President, Retail Banking",140000,210000,138000,206000,20,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1012_commercial-banking-analyst.md,JD-1012,Commercial Banking Analyst,3,Commercial Banking,Senior Relationship Manager,56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1013_relationship-manager-small-business.md,JD-1013,"Relationship Manager, Small Business",4,Commercial Banking,"Regional Manager, Commercial",72000,108000,70000,106000,8,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1014_senior-relationship-manager-commercial.md,JD-1014,"Senior Relationship Manager, Commercial",5,Commercial Banking,"Regional Manager, Commercial",90000,134000,88000,132000,10,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1015_underwriter-i.md,JD-1015,Underwriter I,3,Commercial Banking,"Senior Manager, Credit",56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Non-exempt,Hybrid
+JD-1016_wealth-advisor.md,JD-1016,Wealth Advisor,4,Wealth Management,"Regional Manager, Wealth",72000,108000,70000,106000,20,Advisor and Sales Incentive Plan,Yes,Exempt,Hybrid
+JD-1017_portfolio-manager.md,JD-1017,Portfolio Manager,6,Wealth Management,"Director, Wealth Management",112000,168000,110000,166000,15,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1018_vice-president-commercial-banking.md,JD-1018,"Vice President, Commercial Banking",8,Commercial Banking,"Senior Vice President, Commercial Banking",180000,270000,175000,265000,30,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1019_trading-analyst.md,JD-1019,Trading Analyst,3,Capital Markets,Senior Trader,56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Exempt,On-site
+JD-1020_senior-quantitative-analyst.md,JD-1020,Senior Quantitative Analyst,4,Capital Markets,Head of Quantitative Research,72000,108000,70000,106000,8,Annual Incentive Plan,Yes,Exempt,On-site
+JD-1021_senior-trader.md,JD-1021,Senior Trader,6,Capital Markets,"Managing Director, Capital Markets",112000,168000,110000,166000,15,Annual Incentive Plan,No,Exempt,On-site
+JD-1022_managing-director-capital-markets.md,JD-1022,"Managing Director, Capital Markets",9,Capital Markets,"Group Head, Capital Markets",240000,360000,235000,355000,45,Annual Incentive Plan,No,Exempt,On-site
+JD-1023_operations-clerk.md,JD-1023,Operations Clerk,1,Technology and Operations,"Team Lead, Operations",38000,54000,36000,52000,5,Annual Incentive Plan,Yes,Non-exempt,On-site
+JD-1024_payments-processor.md,JD-1024,Payments Processor,2,Technology and Operations,"Team Lead, Operations",44000,64000,43000,62000,5,Annual Incentive Plan,Yes,Non-exempt,On-site
+JD-1025_business-analyst.md,JD-1025,Business Analyst,4,Technology and Operations,"Senior Manager, Technology Delivery",72000,108000,70000,106000,8,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1026_software-developer.md,JD-1026,Software Developer,3,Technology and Operations,Technology Team Lead,56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1027_senior-software-developer.md,JD-1027,Senior Software Developer,4,Technology and Operations,Technology Team Lead,72000,108000,70000,106000,8,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1028_site-reliability-engineer.md,JD-1028,Site Reliability Engineer,4,Technology and Operations,Technology Team Lead,72000,108000,70000,106000,8,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1029_data-analyst.md,JD-1029,Data Analyst,3,Technology and Operations,Technology Team Lead,56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1030_senior-data-scientist.md,JD-1030,Senior Data Scientist,5,Technology and Operations,"Senior Manager, Technology Delivery",90000,134000,88000,132000,10,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1031_information-security-analyst.md,JD-1031,Information Security Analyst,3,Technology and Operations,"Manager, Security Operations",56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1032_technology-team-lead.md,JD-1032,Technology Team Lead,5,Technology and Operations,"Senior Manager, Technology Delivery",90000,134000,88000,132000,10,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1033_senior-manager-technology-delivery.md,JD-1033,"Senior Manager, Technology Delivery",6,Technology and Operations,"Director, Cloud Platforms",112000,168000,110000,166000,15,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1034_director-cloud-platforms.md,JD-1034,"Director, Cloud Platforms",7,Technology and Operations,"Vice President, Technology",140000,210000,138000,206000,20,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1035_aml-investigator.md,JD-1035,AML Investigator,3,Risk and Compliance,"Manager, Financial Crimes",56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1036_compliance-officer.md,JD-1036,Compliance Officer,4,Risk and Compliance,"Senior Manager, Compliance",72000,108000,70000,106000,8,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1037_credit-risk-analyst.md,JD-1037,Credit Risk Analyst,3,Risk and Compliance,"Senior Manager, Credit Risk",56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1038_senior-manager-operational-risk.md,JD-1038,"Senior Manager, Operational Risk",6,Risk and Compliance,"Director, Enterprise Risk",112000,168000,110000,166000,15,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1039_financial-analyst.md,JD-1039,Financial Analyst,3,Corporate Functions,"Senior Manager, Finance",56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1040_senior-financial-analyst.md,JD-1040,Senior Financial Analyst,4,Corporate Functions,"Senior Manager, Finance",72000,108000,70000,106000,8,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1041_hr-connect-agent.md,JD-1041,HR Connect Agent,2,Corporate Functions (HR),"Team Lead, HR Connect",44000,64000,43000,62000,5,Annual Incentive Plan,Yes,Non-exempt,On-site
+JD-1042_hr-coordinator.md,JD-1042,HR Coordinator,3,Corporate Functions (HR),HR Generalist,56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Non-exempt,Hybrid
+JD-1043_payroll-specialist.md,JD-1043,Payroll Specialist,3,Corporate Functions (HR),"Manager, Payroll Services",56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Non-exempt,Hybrid
+JD-1044_recruiter.md,JD-1044,Recruiter,3,Corporate Functions (HR),"Manager, Talent Acquisition",56000,84000,55000,82000,5,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1045_hr-generalist.md,JD-1045,HR Generalist,4,Corporate Functions (HR),HR Business Partner,72000,108000,70000,106000,8,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1046_compensation-analyst.md,JD-1046,Compensation Analyst,4,Corporate Functions (HR),"Director, Total Rewards",72000,108000,70000,106000,8,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1047_hr-business-partner-i.md,JD-1047,HR Business Partner I,5,Corporate Functions (HR),"Senior Manager, HR Business Partnering",90000,134000,88000,132000,10,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1048_hr-business-partner-ii.md,JD-1048,HR Business Partner II,6,Corporate Functions (HR),"Director, HR Business Partnering",112000,168000,110000,166000,15,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1049_employee-relations-consultant.md,JD-1049,Employee Relations Consultant,5,Corporate Functions (HR),"Director, Employee Relations",90000,134000,88000,132000,10,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1050_accommodation-specialist.md,JD-1050,Accommodation Specialist,4,Corporate Functions (HR),Head of Accessibility and Inclusion,72000,108000,70000,106000,8,Annual Incentive Plan,Yes,Exempt,Hybrid
+JD-1051_director-total-rewards.md,JD-1051,"Director, Total Rewards",7,Corporate Functions (HR),SVP Total Rewards,140000,210000,138000,206000,20,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1052_vice-president-hr-operations.md,JD-1052,"Vice President, HR Operations",8,Corporate Functions (HR),Chief Human Resources Officer,180000,270000,175000,265000,30,Annual Incentive Plan,No,Exempt,Hybrid
+JD-1053_senior-vice-president-talent-and-learning.md,JD-1053,"Senior Vice President, Talent and Learning",9,Corporate Functions (HR),Chief Human Resources Officer,240000,360000,235000,355000,45,Annual Incentive Plan,No,Exempt,Hybrid

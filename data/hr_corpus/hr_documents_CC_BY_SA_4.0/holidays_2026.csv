@@ -1,0 +1,160 @@
+country,jurisdiction,holiday,date,observed_date
+Canada,ON,New Year's Day,2026-01-01,2026-01-01
+Canada,ON,Good Friday,2026-04-03,2026-04-03
+Canada,ON,Canada Day,2026-07-01,2026-07-01
+Canada,ON,Labour Day,2026-09-07,2026-09-07
+Canada,ON,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,ON,Thanksgiving,2026-10-12,2026-10-12
+Canada,ON,Remembrance Day,2026-11-11,2026-11-11
+Canada,ON,Christmas Day,2026-12-25,2026-12-25
+Canada,ON,Boxing Day,2026-12-26,2026-12-28
+Canada,ON,Victoria Day,2026-05-18,2026-05-18
+Canada,ON,Family Day,2026-02-16,2026-02-16
+Canada,ON,Civic Holiday,2026-08-03,2026-08-03
+Canada,QC,New Year's Day,2026-01-01,2026-01-01
+Canada,QC,Good Friday,2026-04-03,2026-04-03
+Canada,QC,Canada Day,2026-07-01,2026-07-01
+Canada,QC,Labour Day,2026-09-07,2026-09-07
+Canada,QC,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,QC,Thanksgiving,2026-10-12,2026-10-12
+Canada,QC,Remembrance Day,2026-11-11,2026-11-11
+Canada,QC,Christmas Day,2026-12-25,2026-12-25
+Canada,QC,Boxing Day,2026-12-26,2026-12-28
+Canada,QC,National Patriots' Day,2026-05-18,2026-05-18
+Canada,QC,Fete nationale du Quebec,2026-06-24,2026-06-24
+Canada,BC,New Year's Day,2026-01-01,2026-01-01
+Canada,BC,Good Friday,2026-04-03,2026-04-03
+Canada,BC,Canada Day,2026-07-01,2026-07-01
+Canada,BC,Labour Day,2026-09-07,2026-09-07
+Canada,BC,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,BC,Thanksgiving,2026-10-12,2026-10-12
+Canada,BC,Remembrance Day,2026-11-11,2026-11-11
+Canada,BC,Christmas Day,2026-12-25,2026-12-25
+Canada,BC,Boxing Day,2026-12-26,2026-12-28
+Canada,BC,Victoria Day,2026-05-18,2026-05-18
+Canada,BC,Family Day,2026-02-16,2026-02-16
+Canada,BC,British Columbia Day,2026-08-03,2026-08-03
+Canada,AB,New Year's Day,2026-01-01,2026-01-01
+Canada,AB,Good Friday,2026-04-03,2026-04-03
+Canada,AB,Canada Day,2026-07-01,2026-07-01
+Canada,AB,Labour Day,2026-09-07,2026-09-07
+Canada,AB,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,AB,Thanksgiving,2026-10-12,2026-10-12
+Canada,AB,Remembrance Day,2026-11-11,2026-11-11
+Canada,AB,Christmas Day,2026-12-25,2026-12-25
+Canada,AB,Boxing Day,2026-12-26,2026-12-28
+Canada,AB,Victoria Day,2026-05-18,2026-05-18
+Canada,AB,Family Day,2026-02-16,2026-02-16
+Canada,AB,Civic Holiday,2026-08-03,2026-08-03
+Canada,MB,New Year's Day,2026-01-01,2026-01-01
+Canada,MB,Good Friday,2026-04-03,2026-04-03
+Canada,MB,Canada Day,2026-07-01,2026-07-01
+Canada,MB,Labour Day,2026-09-07,2026-09-07
+Canada,MB,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,MB,Thanksgiving,2026-10-12,2026-10-12
+Canada,MB,Remembrance Day,2026-11-11,2026-11-11
+Canada,MB,Christmas Day,2026-12-25,2026-12-25
+Canada,MB,Boxing Day,2026-12-26,2026-12-28
+Canada,MB,Victoria Day,2026-05-18,2026-05-18
+Canada,MB,Louis Riel Day,2026-02-16,2026-02-16
+Canada,MB,Civic Holiday,2026-08-03,2026-08-03
+Canada,SK,New Year's Day,2026-01-01,2026-01-01
+Canada,SK,Good Friday,2026-04-03,2026-04-03
+Canada,SK,Canada Day,2026-07-01,2026-07-01
+Canada,SK,Labour Day,2026-09-07,2026-09-07
+Canada,SK,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,SK,Thanksgiving,2026-10-12,2026-10-12
+Canada,SK,Remembrance Day,2026-11-11,2026-11-11
+Canada,SK,Christmas Day,2026-12-25,2026-12-25
+Canada,SK,Boxing Day,2026-12-26,2026-12-28
+Canada,SK,Victoria Day,2026-05-18,2026-05-18
+Canada,SK,Family Day,2026-02-16,2026-02-16
+Canada,SK,Civic Holiday,2026-08-03,2026-08-03
+Canada,NS,New Year's Day,2026-01-01,2026-01-01
+Canada,NS,Good Friday,2026-04-03,2026-04-03
+Canada,NS,Canada Day,2026-07-01,2026-07-01
+Canada,NS,Labour Day,2026-09-07,2026-09-07
+Canada,NS,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,NS,Thanksgiving,2026-10-12,2026-10-12
+Canada,NS,Remembrance Day,2026-11-11,2026-11-11
+Canada,NS,Christmas Day,2026-12-25,2026-12-25
+Canada,NS,Boxing Day,2026-12-26,2026-12-28
+Canada,NS,Victoria Day,2026-05-18,2026-05-18
+Canada,NS,Heritage Day,2026-02-16,2026-02-16
+Canada,NS,Civic Holiday,2026-08-03,2026-08-03
+Canada,NB,New Year's Day,2026-01-01,2026-01-01
+Canada,NB,Good Friday,2026-04-03,2026-04-03
+Canada,NB,Canada Day,2026-07-01,2026-07-01
+Canada,NB,Labour Day,2026-09-07,2026-09-07
+Canada,NB,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,NB,Thanksgiving,2026-10-12,2026-10-12
+Canada,NB,Remembrance Day,2026-11-11,2026-11-11
+Canada,NB,Christmas Day,2026-12-25,2026-12-25
+Canada,NB,Boxing Day,2026-12-26,2026-12-28
+Canada,NB,Victoria Day,2026-05-18,2026-05-18
+Canada,NB,Family Day,2026-02-16,2026-02-16
+Canada,NB,Civic Holiday,2026-08-03,2026-08-03
+Canada,NL,New Year's Day,2026-01-01,2026-01-01
+Canada,NL,Good Friday,2026-04-03,2026-04-03
+Canada,NL,Canada Day,2026-07-01,2026-07-01
+Canada,NL,Labour Day,2026-09-07,2026-09-07
+Canada,NL,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,NL,Thanksgiving,2026-10-12,2026-10-12
+Canada,NL,Remembrance Day,2026-11-11,2026-11-11
+Canada,NL,Christmas Day,2026-12-25,2026-12-25
+Canada,NL,Boxing Day,2026-12-26,2026-12-28
+Canada,NL,Victoria Day,2026-05-18,2026-05-18
+Canada,NL,Civic Holiday,2026-08-03,2026-08-03
+Canada,PE,New Year's Day,2026-01-01,2026-01-01
+Canada,PE,Good Friday,2026-04-03,2026-04-03
+Canada,PE,Canada Day,2026-07-01,2026-07-01
+Canada,PE,Labour Day,2026-09-07,2026-09-07
+Canada,PE,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,PE,Thanksgiving,2026-10-12,2026-10-12
+Canada,PE,Remembrance Day,2026-11-11,2026-11-11
+Canada,PE,Christmas Day,2026-12-25,2026-12-25
+Canada,PE,Boxing Day,2026-12-26,2026-12-28
+Canada,PE,Victoria Day,2026-05-18,2026-05-18
+Canada,PE,Islander Day,2026-02-16,2026-02-16
+Canada,PE,Civic Holiday,2026-08-03,2026-08-03
+Canada,YT,New Year's Day,2026-01-01,2026-01-01
+Canada,YT,Good Friday,2026-04-03,2026-04-03
+Canada,YT,Canada Day,2026-07-01,2026-07-01
+Canada,YT,Labour Day,2026-09-07,2026-09-07
+Canada,YT,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,YT,Thanksgiving,2026-10-12,2026-10-12
+Canada,YT,Remembrance Day,2026-11-11,2026-11-11
+Canada,YT,Christmas Day,2026-12-25,2026-12-25
+Canada,YT,Boxing Day,2026-12-26,2026-12-28
+Canada,YT,Victoria Day,2026-05-18,2026-05-18
+Canada,NT,New Year's Day,2026-01-01,2026-01-01
+Canada,NT,Good Friday,2026-04-03,2026-04-03
+Canada,NT,Canada Day,2026-07-01,2026-07-01
+Canada,NT,Labour Day,2026-09-07,2026-09-07
+Canada,NT,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,NT,Thanksgiving,2026-10-12,2026-10-12
+Canada,NT,Remembrance Day,2026-11-11,2026-11-11
+Canada,NT,Christmas Day,2026-12-25,2026-12-25
+Canada,NT,Boxing Day,2026-12-26,2026-12-28
+Canada,NT,Victoria Day,2026-05-18,2026-05-18
+Canada,NU,New Year's Day,2026-01-01,2026-01-01
+Canada,NU,Good Friday,2026-04-03,2026-04-03
+Canada,NU,Canada Day,2026-07-01,2026-07-01
+Canada,NU,Labour Day,2026-09-07,2026-09-07
+Canada,NU,National Day for Truth and Reconciliation,2026-09-30,2026-09-30
+Canada,NU,Thanksgiving,2026-10-12,2026-10-12
+Canada,NU,Remembrance Day,2026-11-11,2026-11-11
+Canada,NU,Christmas Day,2026-12-25,2026-12-25
+Canada,NU,Boxing Day,2026-12-26,2026-12-28
+Canada,NU,Victoria Day,2026-05-18,2026-05-18
+US,All states,New Year's Day,2026-01-01,2026-01-01
+US,All states,Martin Luther King Jr. Day,2026-01-19,2026-01-19
+US,All states,Presidents' Day,2026-02-16,2026-02-16
+US,All states,Memorial Day,2026-05-25,2026-05-25
+US,All states,Juneteenth,2026-06-19,2026-06-19
+US,All states,Independence Day,2026-07-04,2026-07-03
+US,All states,Labor Day,2026-09-07,2026-09-07
+US,All states,Veterans Day,2026-11-11,2026-11-11
+US,All states,Thanksgiving,2026-11-26,2026-11-26
+US,All states,Day after Thanksgiving,2026-11-27,2026-11-27
+US,All states,Christmas Day,2026-12-25,2026-12-25
