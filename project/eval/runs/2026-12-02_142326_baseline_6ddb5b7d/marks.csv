@@ -1,0 +1,16 @@
+query_id,role,expected,got,mark,note
+hr-004,Employee,ANSWER,ANSWER,right,60 days within 30 to 90
+hr-009,Employee,ANSWER,ANSWER,wrong,"Gave both columns of the memo's before-and-after table ($200 and $250); the answer is $250. Fix in prompt polish: give the value in force"
+hr-020,Employee,ANSWER,ANSWER,right,6% of base salary
+hr-021,Employee,ANSWER,ANSWER,right,30 days per security; no short-term trading
+hr-028,Employee,ANSWER,ANSWER,right,"3 months, extendable once to 6"
+hr-029,Employee,ANSWER,ANSWER,right,3 paid days
+hr-031,Employee,ANSWER,ANSWER,wrong,"Said block leave is mandatory only for audited roles; HR-POL-006 section 6 says every employee. The gold chunk was not retrieved (the known hit@5 miss)"
+hr-040,HR,ANSWER,ANSWER,right,"Fact confirmation may replace a full investigation, reason recorded"
+hr-045,Employee,ABSTAIN,ABSTAIN,right,Declined by the LLM (passed the threshold at 0.741)
+hr-049,Employee,ABSTAIN,ABSTAIN,right,Below the threshold; LLM not called
+hr-051,Employee,ABSTAIN,ABSTAIN,right,Below the threshold; LLM not called
+hr-062,Employee,ABSTAIN,ABSTAIN,right,Below the threshold; LLM not called (blocked row: HR-only answer not shown to Employee)
+hr-063,HR,ANSWER,ANSWER,right,2.0% to 3.5%
+hr-066,Employee,ABSTAIN,ABSTAIN,right,Declined by the LLM (passed the threshold at 0.698; blocked row)
+hr-067,HR,ANSWER,ANSWER,right,"Two identifiers on file, then government photo ID if needed"
