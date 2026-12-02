@@ -91,8 +91,13 @@ EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # vectors normalised, so a dot product i
 TOP_K = 5
 
 # Below this top-1 score, answer() says "I don't know" without calling the LLM.
-# Picked as the lowest answerable top-1 score minus 0.01 on the 15 Day 1 rows.
+# Stage 1: picked on the 33 tuning rows by project/pipeline/threshold.py (evidence in
+# project/eval/stage1_threshold.json): the lowest top-1 score among rows that should be
+# answered and whose gold document is in the top 5 (hr-024, 0.686), minus the margin.
+# It catches 7 of the 14 "I don't know" rows and refuses hr-025, a retrieval miss.
+# Day 1 had the same value by coincidence (0.686 - 0.01 on the 15 Day 1 rows).
 THRESHOLD = 0.676
+THRESHOLD_MARGIN = 0.01  # keeps answerable rows a little above the line
 
 # --- LLM ---------------------------------------------------------------------------
 # False: a fake LLM that cites the top chunk (checks the target numbers).
