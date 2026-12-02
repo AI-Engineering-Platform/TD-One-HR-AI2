@@ -12,37 +12,40 @@
 
 ## Branches
 
-The work runs one branch after another, in the order below. The Stage 1 index goes on `feat-f-stage1-eval` rather than its own branch: it needs the four roles already committed there, and with one person nothing is gained by splitting it. The planned `feat-k-stage1-index` and `feat-k-hybrid-rerank` branches have no commits and aren't used.
+The work runs one branch after another, in the order below. With one person, the branches are cut by what reaches `develop` together rather than by who builds it:
+
+- The Stage 1 index goes on `feat-f-stage1-eval`: it needs the four roles already committed there.
+- Hybrid + reranker and its comparison share one branch, so the pull request holds the code, the numbers and the decision to keep it or not.
+- The Stage 1 baseline still merges before any hybrid code exists, so the number to beat is on `develop` first.
+
+The planned `feat-k-stage1-index`, `feat-k-hybrid-rerank` and `feat-f-hybrid-eval` branches had no commits and were deleted.
 
 | Order | Branch | What it does | Contents |
 |---|---|---|---|
-| 1 | `feat-f-stage1-eval` | Indexes all 247 English `Current` documents and runs the Stage 1 baseline | Already in: the 65 Stage 1 rows, the saved half-and-half split, HR leadership as a fourth role. To add: `DOC_IDS` in `config.py` set to every document (the 9 Managers documents come in, visible to Manager and above, and the 4 HR leadership documents, visible only to HR leadership), any `index.py` fixes, the corpus check passing on 247 documents, the threshold picked on the tuning half (in `config.py`), `judge_answers` wired in, the Stage 1 baseline run |
-| 2 | `feat-f-hybrid-rerank` | Adds hybrid search + reranker behind `PIPELINE = "hybrid_rerank"`, all inside `retrieve()`; `answer()` and its dictionary don't change | BM25 + dense merged by RRF (formula in [3day_scope.md](3day_scope.md)), then the package's reranker reorders the top results; tests |
-| 3 | `feat-f-hybrid-eval` | Compares hybrid + reranker with the Stage 1 baseline on the same split | The hybrid run, a comparison table (overall and per question type), and the check of the reranker score as the "I don't know" cutoff |
-| 4 | `feat-f-stage3-rows` | Gets the Day 3 questions ready | The 14 Stage 3 rows (multi-hop, comparison, temporal) and the list of documents they need; any outside the 247 (a superseded version, for instance) is added to the Day 3 document list |
+| 1 | `feat-f-stage1-eval` | Indexes all 247 English `Current` documents and runs the Stage 1 baseline | The 65 Stage 1 rows and the saved half-and-half split; HR leadership as a fourth role; `DOC_IDS = None` in `config.py`, meaning the 247 documents (the 9 Managers documents, visible to Manager and above, and the 4 HR leadership documents, visible only to HR leadership); the corpus check passing on 247 documents; the threshold picked on the tuning half (in `config.py`); `judge_answers` wired in; the Stage 1 baseline run |
+| 2 | `feat-f-hybrid` | Adds hybrid search + reranker behind `PIPELINE = "hybrid_rerank"`, all inside `retrieve()` (`answer()` and its dictionary don't change), and compares it with the Stage 1 baseline on the same split | BM25 + dense merged by RRF (formula in [3day_scope.md](3day_scope.md)), then the package's reranker reorders the top results; tests; the hybrid run; a comparison table (overall and per question type); the check of the reranker score as the "I don't know" cutoff; the decision to keep it or not |
+| 3 | `feat-f-stage3-rows` | Gets the Day 3 questions ready | The 14 Stage 3 rows (multi-hop, comparison, temporal) and the list of documents they need; any outside the 247 (a superseded version, for instance) is added to the Day 3 document list |
 
 ## Workflow
 
 ```
-develop ──#38, tag baseline-v1──●(f-stage1-eval)──●(f-hybrid-rerank)──●(f-hybrid-eval)──●(f-stage3-rows)
-                                 ├─ feat-f-stage1-eval ──┘     ↑                  ↑                 ↑
-                                 ├─ feat-f-hybrid-rerank ──────┘                  │                 │
-                                 ├─ feat-f-hybrid-eval ───────────────────────────┘                 │
-                                 └─ feat-f-stage3-rows ─────────────────────────────────────────────┘
+develop ──#38, tag baseline-v1──●(f-stage1-eval)──●(f-hybrid)──●(f-stage3-rows)
+                                 ├─ feat-f-stage1-eval ──┘     ↑            ↑
+                                 ├─ feat-f-hybrid ─────────────┘            │
+                                 └─ feat-f-stage3-rows ─────────────────────┘
 ```
 
 1. Merge #38 and tag `baseline-v1`. Then merge `develop` into `feat-f-stage1-eval`.
 2. `feat-f-stage1-eval`: index all 247 documents, check the four roles against the new index, pick the threshold on the tuning half, and save the **Stage 1 baseline** run (`PIPELINE = "baseline"`, real LLM). Merge it.
-3. `feat-f-hybrid-rerank` from `develop`: build it and check it on the tuning half before it merges.
-4. `feat-f-hybrid-eval` from `develop`: run `PIPELINE = "hybrid_rerank"` on the same split, write the comparison, and decide whether hybrid + reranker is kept. Record the decision and the numbers behind it in the pull request, so Kavitha can check it on Day 3.
-5. `feat-f-stage3-rows` last; nothing else today depends on it. Work on it while a long run is going (65 real-LLM answers plus the grader take a while).
+3. `feat-f-hybrid` from `develop`: build hybrid + reranker and pick its cutoff on the tuning half, then run `PIPELINE = "hybrid_rerank"` on the test half and write the comparison. Record the decision and the numbers behind it in the pull request, so Kavitha can check it on Day 3. Merge it either way: if it isn't kept, it stays behind its `PIPELINE` value and the baseline stays the default.
+4. `feat-f-stage3-rows` last; nothing else today depends on it. Work on it while a long run is going (65 real-LLM answers plus the grader take a while).
 
 ## If the day runs short
 
 Cut from the end, never from the start:
 
 1. **Must:** the Stage 1 baseline run. Every later number is compared with it.
-2. **Should:** hybrid + reranker and its comparison. If only the code is done, merge it behind its `PIPELINE` value and run the comparison first thing on Day 3.
+2. **Should:** hybrid + reranker and its comparison. If only the code is done, merge it behind its `PIPELINE` value, say in the pull request that the comparison is still to come, and run it first thing on Day 3.
 3. **Can move:** the Stage 3 rows and their document check move to Day 3 morning, before the agent work starts.
 4. **Dropped for today:** chunking variants (they move to December, see [3day_plan.md](3day_plan.md#after-the-session-decemberjanuary)).
 
