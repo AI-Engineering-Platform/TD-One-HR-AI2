@@ -1,6 +1,6 @@
 # 3-day plan
 
-Who does what, day by day, to build the HR assistant described in [3day_scope.md](3day_scope.md) on the test set in [3day_dataset.md](3day_dataset.md). The team is **Kavitha and Frank**, both on all three days.
+Who does what, day by day, to build the HR assistant described in [3day_scope.md](3day_scope.md) on the test set in [3day_dataset.md](3day_dataset.md). The team is **Kavitha and Frank**. Kavitha is on an urgent request on Day 2, so Frank holds both tracks that day.
 
 The three days are a working session with a facilitator available; the presentation is in late January. So the session goes to the work that benefits most from the facilitator, the advanced techniques, and the work we can do on our own (UI, prompt polish, presentation) moves to December and January.
 
@@ -37,10 +37,10 @@ The Day 1 target numbers in [3day_dataset.md](3day_dataset.md) check A's code: i
 | | **Person A: pipeline** | **Person B: data, eval, LLM** |
 |---|---|---|
 | Day 1 | Frank | Kavitha |
-| Day 2 | Kavitha | Frank |
+| Day 2 | Frank | Frank |
 | Day 3 | Frank | Kavitha |
 
-The switch happens at the start of each day, once the previous day's work is merged into `develop`. Whoever takes over a track reads the previous day's pull requests first. Day 1's branches and order are in [day1.md](day1.md).
+The switch happens at the start of each day, once the previous day's work is merged into `develop`. Whoever takes over a track reads the previous day's pull requests first. Day 1's branches and order are in [day1.md](day1.md); Day 2's, done one after another by Frank alone, are in [day2.md](day2.md).
 
 ## Code we reuse
 
@@ -141,13 +141,15 @@ Agree these before anyone writes code:
 
 **Goal:** a baseline on enough questions to show real differences, and the first advanced technique measured against it.
 
+Frank does both columns on Day 2, one task after another, in the order and with the cut list in [day2.md](day2.md). Chunking variants are dropped for the day.
+
 | | **Person A: pipeline** | **Person B: data, eval, LLM** |
 |---|---|---|
 | Morning | **Stage 1 index.** Set the document list to all 247 English `Current` documents, rebuild the index (the 9 Managers documents now come in, visible to Manager and above, and the 4 HR leadership documents, visible only to HR leadership), and check that loading and the corpus check still pass | **Stage 1 test set.** Load the Stage 1 rows (65; see [3day_dataset.md](3day_dataset.md#full-scope)), fix the half-and-half split and save it, pick the threshold on one half. Run the baseline: this is the **Stage 1 baseline**. Set up `judge_answers`, since 65 answers are too many to mark by hand |
 | Midday | **Hybrid + reranker** behind `PIPELINE = "hybrid_rerank"`: BM25 and dense search merged, then the reranker reorders the top results, all inside `retrieve()` | **Load the Stage 3 rows** (14 multi-hop, comparison and temporal) and check which documents they need: any outside the 247 (a superseded version, for instance) is added for Day 3 |
 | Afternoon | Fix what the eval turns up. Chunking variants behind a setting if time remains | **Compare hybrid + reranker with the Stage 1 baseline** on the same split, overall and per question type. Check whether the reranker's score can serve as the "I don't know" cutoff (pick it on the same half as the threshold) |
 
-**End of day (both, 30 min):** **Done when:**
+**End of day (Frank, 30 min):** write up the decision on hybrid + reranker in its pull request for Kavitha. **Done when:**
 
 - The Stage 1 baseline run is saved.
 - Hybrid + reranker has a saved run on the same split, and the team has decided to keep it or not: kept only if it finds more answers with no new leaks and a working "I don't know" cutoff.
