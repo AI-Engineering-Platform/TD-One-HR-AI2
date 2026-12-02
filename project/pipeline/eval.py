@@ -30,7 +30,7 @@ _ROLE = {
     "Employees": "Employee",
     "Managers": "Manager",
     "HR only": "HR",
-    "HR leadership": "HR",
+    "HR leadership": "HR leadership",
 }
 _STATUSES = {"ANSWER", "ABSTAIN", "CLARIFY"}
 _EVIDENCE_KEYS = (

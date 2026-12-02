@@ -101,7 +101,7 @@ Agree these before anyone writes code:
 
    `trace` is optional and empty in the baseline. It's reserved for the steps of the agentic version on Day 3, so the contract doesn't change later.
 
-5. **Roles (agreed):** Employee, Manager and HR. Manager sees Employee and Managers documents; HR sees everything. See [3day_scope.md](3day_scope.md#decision-three-roles-with-manager-as-its-own-role).
+5. **Roles (agreed):** Employee, Manager, HR and HR leadership, one per audience level. Each sees its own documents and every level below: Manager sees Employee and Managers documents, HR adds HR-only documents, HR leadership sees everything. See [3day_scope.md](3day_scope.md#decision-four-roles-one-per-audience-level).
 6. **Which LLM provider and model** the team credit covers. Person B confirms it in the first hour.
 7. **Working rules:**
    - **Branches:** `3day-build` holds the planning docs only. Code goes on one branch per feature, named `feat-<initial>-<feature>` after whoever builds it (`f` for Frank, `k` for Kavitha; for example `feat-f-config`, `feat-k-llm`), each branched from `develop` and merged back through a pull request. Before Day 1, the gold set and these docs are merged into `develop`, so every feature branch starts with both.
@@ -143,7 +143,7 @@ Agree these before anyone writes code:
 
 | | **Person A: pipeline** | **Person B: data, eval, LLM** |
 |---|---|---|
-| Morning | **Stage 1 index.** Set the document list to all 247 English `Current` documents, rebuild the index (the 9 Managers documents now come in, visible to Manager and HR), and check that loading and the corpus check still pass | **Stage 1 test set.** Load the Stage 1 rows (about 57; see [3day_dataset.md](3day_dataset.md#full-scope)), fix the half-and-half split and save it, pick the threshold on one half. Run the baseline: this is the **Stage 1 baseline**. Set up `judge_answers`, since 57 answers are too many to mark by hand |
+| Morning | **Stage 1 index.** Set the document list to all 247 English `Current` documents, rebuild the index (the 9 Managers documents now come in, visible to Manager and above, and the 4 HR leadership documents, visible only to HR leadership), and check that loading and the corpus check still pass | **Stage 1 test set.** Load the Stage 1 rows (65; see [3day_dataset.md](3day_dataset.md#full-scope)), fix the half-and-half split and save it, pick the threshold on one half. Run the baseline: this is the **Stage 1 baseline**. Set up `judge_answers`, since 65 answers are too many to mark by hand |
 | Midday | **Hybrid + reranker** behind `PIPELINE = "hybrid_rerank"`: BM25 and dense search merged, then the reranker reorders the top results, all inside `retrieve()` | **Load the Stage 3 rows** (14 multi-hop, comparison and temporal) and check which documents they need: any outside the 247 (a superseded version, for instance) is added for Day 3 |
 | Afternoon | Fix what the eval turns up. Chunking variants behind a setting if time remains | **Compare hybrid + reranker with the Stage 1 baseline** on the same split, overall and per question type. Check whether the reranker's score can serve as the "I don't know" cutoff (pick it on the same half as the threshold) |
 
@@ -177,7 +177,7 @@ No facilitator is needed for these, so they come after the session, in this orde
 1. **Prompt polish:** hr-045 and hr-066 decline, one change per run with a version label (`v1`, `v2`, ...), and no answerable row starts being refused.
 2. **Chunking variants**, if Day 2 didn't get to them.
 3. **Stage 2:** superseded and draft documents, with a document-status filter.
-4. **Chat UI** (Streamlit or Gradio, decided then): pick a role (Employee / Manager / HR), type a question, see the answer with its source document, or the message *"I couldn't find an answer in the documents available to your role."* The UI calls only `answer()`, and never shows that a restricted document exists.
+4. **Chat UI** (Streamlit or Gradio, decided then): pick a role (Employee / Manager / HR / HR leadership), type a question, see the answer with its source document, or the message *"I couldn't find an answer in the documents available to your role."* The UI calls only `answer()`, and never shows that a restricted document exists.
 5. **Results summary and presentation:** a baseline vs. advanced table from the saved eval runs, and a demo script: one answered question, one access pair (the same question as HR, then as Employee), one null question, and one multi-hop question if agentic retrieval is kept.
 
 ## If we fall behind
