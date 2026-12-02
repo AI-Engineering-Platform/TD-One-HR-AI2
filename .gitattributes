@@ -1,0 +1,3 @@
+# The HR corpus is stored byte for byte: no line-ending conversion. Most files use CRLF,
+# and the corpus check hashes the raw bytes, so any rewrite fails it.
+data/hr_corpus/** -text

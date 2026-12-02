@@ -24,12 +24,12 @@ GOLD_DIR = REPO_ROOT / "hr_gold_set"
 GOLD_SET_PATH = GOLD_DIR / "gold_set.jsonl"
 RUNS_DIR = REPO_ROOT / "project" / "eval" / "runs"  # one folder per eval run
 
-# The corpus lives outside the repo, unzipped next to it.
+# The corpus is in the repo (see data/hr_corpus/README.md).
 # Set HR_CORPUS_DIR to use another folder.
 CORPUS_DIR = Path(
     os.environ.get(
         "HR_CORPUS_DIR",
-        REPO_ROOT.parent / "the_bank_hr_corpus/extracted/The_Bank_HR_Corpus_CC_BY_SA_4.0/hr_documents_CC_BY_SA_4.0",
+        REPO_ROOT / "data/hr_corpus/hr_documents_CC_BY_SA_4.0",
     )
 )
 
@@ -62,7 +62,8 @@ DOC_IDS: list[str] | None = DAY1_DOC_IDS
 ROLES = ("Employee", "Manager", "HR")
 
 # Maps the register's `audience` column to the role that may see the document.
-# None of the 13 Day 1 documents is a Managers document, so Manager first matters in Stage 1.
+# None of the 13 Day 1 documents is a Managers document,
+# so Manager first matters in Stage 1.
 ROLE_OF_AUDIENCE = {
     "Employees": "Employee",
     "Managers": "Manager",

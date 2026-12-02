@@ -1,0 +1,31 @@
+exception_id,policy_id,exception,employee_id,approver_role,decision,decision_date
+EX-2026-001,HR-POL-003,Schedule beyond 12 hours a day or 48 hours a week,E100067,VP,Approved,2026-01-26
+EX-2026-002,HR-POL-006,Vacation advance above 5 days,E100052,VP,Approved,2026-04-14
+EX-2026-003,HR-POL-002,Hybrid office-attendance exceptions beyond 12 days in a calendar year,E100216,HRBP,Approved,2026-01-16
+EX-2026-004,HR-POL-042,Secondment extension,E100374,Both managers and HRBP,Approved,2026-01-03
+EX-2026-005,HR-POL-007,Personal unpaid leave of absence,E100362,Director and HRBP,Approved,2026-08-24
+EX-2026-006,HR-POL-029,Third licensing exam attempt at Bank cost,E100103,Chief Compliance Officer,Approved,2026-07-06
+EX-2026-007,HR-POL-029,Licence lapse restoration beyond 60 days,E100133,HRBP and Compliance,Approved,2026-07-05
+EX-2026-008,HR-POL-029,Licence lapse restoration beyond 60 days,E100061,HRBP and Compliance,Declined,2026-02-01
+EX-2026-009,HR-POL-007,Personal unpaid leave of absence,E100289,Director and HRBP,Declined,2026-05-10
+EX-2026-010,HR-POL-042,Secondment extension,E100043,Both managers and HRBP,Approved,2026-04-09
+EX-2026-011,HR-POL-003,Schedule beyond 12 hours a day or 48 hours a week,E100200,VP,Approved,2026-09-25
+EX-2026-012,HR-POL-006,Vacation advance above 5 days,E100300,VP,Approved,2026-06-23
+EX-2026-013,HR-POL-039,Relocation lump sum for a Band 1-4 move,E100362,SVP,Declined,2026-10-20
+EX-2026-014,HR-POL-039,Relocation lump sum for a Band 1-4 move,E100182,SVP,Approved,2026-06-26
+EX-2026-015,HR-POL-029,Third licensing exam attempt at Bank cost,E100020,Chief Compliance Officer,Approved,2026-10-05
+EX-2026-016,HR-POL-039,Relocation lump sum for a Band 1-4 move,E100173,SVP,Approved,2026-09-26
+EX-2026-017,HR-POL-007,Personal unpaid leave of absence,E100270,Director and HRBP,Declined,2026-10-02
+EX-2026-018,HR-POL-042,Secondment extension,E100114,Both managers and HRBP,Approved,2026-10-02
+EX-2026-019,HR-POL-038,Business class on a flight under 8 hours,E100279,SVP,Declined,2026-03-26
+EX-2026-020,HR-POL-003,Schedule beyond 12 hours a day or 48 hours a week,E100297,VP,Approved,2026-04-10
+EX-2026-021,HR-POL-029,Third licensing exam attempt at Bank cost,E100116,Chief Compliance Officer,Approved,2026-10-22
+EX-2026-022,HR-POL-003,Overtime above 8 hours in a week,E100165,Director,Approved with conditions,2026-10-18
+EX-2026-023,HR-POL-042,Secondment extension,E100207,Both managers and HRBP,Declined,2026-06-13
+EX-2026-024,HR-POL-039,Relocation lump sum for a Band 1-4 move,E100060,SVP,Approved,2026-06-21
+EX-2026-025,HR-POL-029,Licence lapse restoration beyond 60 days,E100262,HRBP and Compliance,Approved,2026-05-16
+EX-2026-026,HR-POL-042,Secondment extension,E100060,Both managers and HRBP,Approved,2026-01-03
+EX-2026-027,HR-POL-007,Personal unpaid leave of absence,E100184,Director and HRBP,Approved,2026-09-15
+EX-2026-028,HR-POL-002,Hybrid office-attendance exceptions beyond 12 days in a calendar year,E100151,HRBP,Approved,2026-10-06
+EX-2026-029,HR-POL-029,Licence lapse restoration beyond 60 days,E100038,HRBP and Compliance,Approved,2026-03-08
+EX-2026-030,HR-POL-007,Personal unpaid leave of absence,E100295,Director and HRBP,Approved,2026-04-07

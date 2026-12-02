@@ -1,0 +1,11 @@
+country,plan,coverage_tier,employee_cost,period,currency
+Canada,Essential,employee only,0,per month,CAD
+Canada,Essential,family,65,per month,CAD
+Canada,Standard,employee only,22,per month,CAD
+Canada,Standard,family,138,per month,CAD
+Canada,Enhanced,employee only,48,per month,CAD
+Canada,Enhanced,family,205,per month,CAD
+US,Choice PPO,employee only,58,per biweekly pay period,USD
+US,Choice PPO,family,236,per biweekly pay period,USD
+US,Saver HDHP,employee only,14,per biweekly pay period,USD
+US,Saver HDHP,family,118,per biweekly pay period,USD

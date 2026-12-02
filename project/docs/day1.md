@@ -4,15 +4,7 @@
 
 ## Before you start
 
-The gold set is in this repo (`hr_gold_set/`), but the HR documents are in a separate repo and stored as a zip. Clone it next to this repo and unzip it. Run from the folder that holds `TD-One-HR-AI2`:
-
-```bash
-git clone https://github.com/rouzbeh-afrasiabi/the_bank_hr_corpus.git
-cd the_bank_hr_corpus
-unzip The_Bank_HR_Corpus_CC_BY_SA_4.0.zip -d extracted
-```
-
-`config.py` finds it there. If you put it anywhere else, set `HR_CORPUS_DIR` to the `hr_documents_CC_BY_SA_4.0` folder.
+The gold set (`hr_gold_set/`) and the HR documents ([data/hr_corpus/](../../data/hr_corpus/README.md)) are both in this repo, so there's nothing to download. `config.py` finds the documents there. To use another copy, set `HR_CORPUS_DIR` to its `hr_documents_CC_BY_SA_4.0` folder.
 
 ## Branches
 

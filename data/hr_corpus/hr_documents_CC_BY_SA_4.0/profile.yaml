@@ -1,0 +1,221 @@
+# Data profile for the synthetic HR document set in this folder. Load it with
+#
+#   from aieng.advanced_rag.agents import build_server, load_profile
+#   profile = load_profile("profile.yaml", root="<path to this folder>")
+#   server, tools = build_server(profile)
+name: bank-hr-documents
+description: >-
+  Synthetic HR documents of a fictional bank with employees in Canada and the US, written by its HR
+  department: policies (HR-POL), plan documents (HR-PLN), guides (HR-GDE), frameworks (HR-FWK), HR-only
+  procedures (HR-PRC), supplements for a province, state or business unit (HR-SUP), committee minutes
+  (HR-GOV), templates (HR-TPL), dated memos (HR-MEMO), archived superseded versions (HR-ARC), unapproved
+  drafts (HR-DRAFT), FAQs (HR-FAQ), references (HR-REF), forms (FORM-HR), how-to articles (HOW) and job
+  descriptions (JD). Every document starts with a metadata table: Document ID, Document type, Version,
+  Status (Current, Superseded or Draft), Effective date, Audience (Employees, Managers, HR only or HR
+  leadership), Jurisdiction and Language (English or French), and most end with a change history. Only
+  documents with Status Current are in force; archived versions and drafts must not be relied on, and a
+  memo may announce a change that a policy already reflects. Rules often differ by country, province or
+  state and by job band (1 to 9). Amounts are CAD for Canada and USD for the US. Structured tables hold
+  the document register, pay bands, jobs, forms, holidays, pay dates, benefit premiums, contacts,
+  training, a compliance calendar, a synthetic employee roster with leave balances, and an exceptions log.
+
+files:
+  - glob: "HR-*.md"
+    kind: document
+    sections: markdown
+  - glob: "FORM-HR-*.md"
+    kind: document
+    sections: markdown
+  - glob: "HOW-*.md"
+    kind: document
+    sections: markdown
+  - glob: "JD-*.md"
+    kind: document
+    sections: markdown
+
+identifiers:
+  - name: document_id
+    pattern: '\bHR-(?:POL|GDE|FAQ|REF|PLN|FWK|PRC|GOV|SUP|TPL|ARC|DRAFT)-\d{3}\b'
+    description: an HR document number
+    examples: [HR-POL-006, HR-PLN-001]
+  - name: memo_id
+    pattern: '\bHR-MEMO-\d{4}-\d{3}\b'
+    description: an HR memo number
+    examples: [HR-MEMO-2025-002]
+  - name: form_id
+    pattern: '\bFORM-HR-\d{3}\b'
+    description: an HR form number
+    examples: [FORM-HR-020, FORM-HR-091]
+  - name: howto_id
+    pattern: '\bHOW-\d{3}\b'
+    description: a how-to article number
+    examples: [HOW-001]
+  - name: job_id
+    pattern: '\bJD-\d{4}\b'
+    description: a job description number
+    examples: [JD-1005]
+
+tables:
+  - name: policy_register
+    file: policy_register.csv
+    description: one row per document, with type, version, status, dates, owner, audience, jurisdiction and language
+    doc_column: doc_id
+    columns:
+      - {name: doc_id, type: text, description: "the document's file name"}
+      - {name: document_id, type: text, description: "the document number, such as HR-POL-006"}
+      - {name: title, type: text, description: "the document title"}
+      - {name: document_type, type: text, description: "Policy, Guide, Plan document, Framework, Procedure, Minutes, Supplement, Reference, Template, Memo, Archived version, Draft, Form, How-to article, Job description or FAQ"}
+      - {name: version, type: text, description: "the version of the document"}
+      - {name: status, type: text, description: "Current, Superseded or Draft"}
+      - {name: effective_date, type: text, description: "date the version took effect, YYYY-MM-DD"}
+      - {name: last_reviewed, type: text, description: "date of the last review, YYYY-MM-DD, or Not applicable"}
+      - {name: next_review, type: text, description: "date the next review is due, YYYY-MM-DD, or Not applicable"}
+      - {name: owner, type: text, description: "the role that owns the document"}
+      - {name: audience, type: text, description: "Employees, Managers, HR only or HR leadership"}
+      - {name: jurisdiction, type: text, description: "Canada and US, Canada, US, Quebec or California"}
+      - {name: language, type: text, description: "English or French"}
+      - {name: superseded_by, type: text, description: "the document that replaced this one, if superseded"}
+  - name: pay_bands
+    file: pay_bands.csv
+    description: one row per job band, with annual base salary ranges and incentive targets
+    columns:
+      - {name: band, type: integer, description: "job band, 1 to 9"}
+      - {name: level_title, type: text, description: "the band's level title"}
+      - {name: example_roles, type: text, description: "example job titles in the band"}
+      - {name: canada_min_cad, type: integer, description: "Canada range minimum, CAD per year"}
+      - {name: canada_mid_cad, type: integer, description: "Canada range midpoint, CAD per year"}
+      - {name: canada_max_cad, type: integer, description: "Canada range maximum, CAD per year"}
+      - {name: us_min_usd, type: integer, description: "US range minimum, USD per year"}
+      - {name: us_mid_usd, type: integer, description: "US range midpoint, USD per year"}
+      - {name: us_max_usd, type: integer, description: "US range maximum, USD per year"}
+      - {name: aip_target_pct, type: integer, description: "Annual Incentive Plan target, percent of base salary"}
+      - {name: overtime_eligible, type: text, description: "whether roles in the band are overtime-eligible"}
+  - name: job_catalogue
+    file: job_catalogue.csv
+    description: one row per job, with band, family, reporting line, pay ranges and classification
+    doc_column: doc_id
+    columns:
+      - {name: doc_id, type: text, description: "the job description's file name"}
+      - {name: job_id, type: text, description: "the job number, such as JD-1005"}
+      - {name: title, type: text, description: "the job title"}
+      - {name: band, type: integer, description: "job band, 1 to 9"}
+      - {name: job_family, type: text, description: "the job family"}
+      - {name: reports_to, type: text, description: "the role this job reports to"}
+      - {name: canada_min_cad, type: integer, description: "Canada range minimum, CAD per year"}
+      - {name: canada_max_cad, type: integer, description: "Canada range maximum, CAD per year"}
+      - {name: us_min_usd, type: integer, description: "US range minimum, USD per year"}
+      - {name: us_max_usd, type: integer, description: "US range maximum, USD per year"}
+      - {name: incentive_target_pct, type: integer, description: "incentive target, percent of base salary"}
+      - {name: incentive_plan, type: text, description: "Annual Incentive Plan or Advisor and Sales Incentive Plan"}
+      - {name: overtime_eligible_canada, type: text, description: "Yes or No"}
+      - {name: flsa_class_us, type: text, description: "Exempt or Non-exempt"}
+      - {name: work_arrangement, type: text, description: "On-site or Hybrid"}
+  - name: forms_catalogue
+    file: forms_catalogue.csv
+    description: one row per HR form, with its owning document
+    doc_column: doc_id
+    columns:
+      - {name: doc_id, type: text, description: "the form's file name"}
+      - {name: form_id, type: text, description: "the form number, such as FORM-HR-020"}
+      - {name: title, type: text, description: "the form name"}
+      - {name: owning_document, type: text, description: "the policy that owns the form"}
+  - name: holidays_2026
+    file: holidays_2026.csv
+    description: one row per paid holiday per Canadian province or territory, and per US holiday, for 2026
+    columns:
+      - {name: country, type: text, description: "Canada or US"}
+      - {name: jurisdiction, type: text, description: "province or territory code, or All states"}
+      - {name: holiday, type: text, description: "the holiday name"}
+      - {name: date, type: text, description: "the calendar date, YYYY-MM-DD"}
+      - {name: observed_date, type: text, description: "the day the Bank observes it, YYYY-MM-DD"}
+  - name: pay_dates_2026
+    file: pay_dates_2026.csv
+    description: one row per biweekly pay date in 2026, for Canada and the US
+    columns:
+      - {name: country, type: text, description: "Canada or US"}
+      - {name: pay_number, type: integer, description: "the pay number in the year, 1 to 26"}
+      - {name: scheduled_pay_date, type: text, description: "the regular pay date, YYYY-MM-DD"}
+      - {name: actual_pay_date, type: text, description: "the date paid, YYYY-MM-DD"}
+      - {name: pay_period_end, type: text, description: "last day of the pay period, YYYY-MM-DD"}
+      - {name: moved_for_holiday, type: text, description: "Yes if paid early because of a holiday"}
+  - name: benefit_premiums_2026
+    file: benefit_premiums_2026.csv
+    description: employee premiums for the 2026 benefit plans
+    columns:
+      - {name: country, type: text, description: "Canada or US"}
+      - {name: plan, type: text, description: "the plan option"}
+      - {name: coverage_tier, type: text, description: "employee only or family"}
+      - {name: employee_cost, type: integer, description: "the employee's cost for the period"}
+      - {name: period, type: text, description: "per month or per biweekly pay period"}
+      - {name: currency, type: text, description: "CAD or USD"}
+  - name: hr_directory
+    file: hr_directory.csv
+    description: HR and related contact points with their numbers and hours
+    columns:
+      - {name: contact, type: text, description: "the contact point"}
+      - {name: purpose, type: text, description: "what it is for"}
+      - {name: phone, type: text, description: "telephone number"}
+      - {name: email, type: text, description: "email address"}
+      - {name: hours, type: text, description: "hours of service"}
+      - {name: owning_document, type: text, description: "the document that describes it"}
+  - name: training_catalogue
+    file: training_catalogue.csv
+    description: mandatory training courses
+    columns:
+      - {name: course, type: text, description: "the course name"}
+      - {name: frequency, type: text, description: "Annual or Every 2 years"}
+      - {name: audience, type: text, description: "who must complete it"}
+      - {name: window, type: text, description: "the annual completion window"}
+      - {name: owning_document, type: text, description: "the policy that requires it"}
+  - name: compliance_calendar
+    file: compliance_calendar.csv
+    description: recurring HR deadlines through the year
+    columns:
+      - {name: event, type: text, description: "what is due"}
+      - {name: date_or_window, type: text, description: "the date or window"}
+      - {name: applies_to, type: text, description: "who it applies to"}
+      - {name: owning_document, type: text, description: "the document that sets it"}
+  - name: employee_roster
+    file: employee_roster.csv
+    description: a synthetic roster of 400 fictional employees, identified by number only
+    columns:
+      - {name: employee_id, type: text, description: "the employee number, such as E100001"}
+      - {name: job_doc_id, type: text, description: "the employee's job, such as JD-1005"}
+      - {name: job_title, type: text, description: "the job title"}
+      - {name: band, type: integer, description: "job band, 1 to 9"}
+      - {name: business_unit, type: text, description: "the business unit"}
+      - {name: country, type: text, description: "Canada or US"}
+      - {name: province_or_state, type: text, description: "province or state code"}
+      - {name: employment_status, type: text, description: "Regular full-time, Regular part-time, Fixed-term, Casual or Student"}
+      - {name: hire_date, type: text, description: "date of hire, YYYY-MM-DD"}
+      - {name: work_arrangement, type: text, description: "On-site, Hybrid or Remote"}
+      - {name: on_probation, type: text, description: "Yes if still in the 3-month probation on 2026-10-26"}
+  - name: leave_balances_2026
+    file: leave_balances_2026.csv
+    description: 2026 leave entitlements and use for each fictional employee as of 2026-10-26; join to employee_roster on employee_id
+    columns:
+      - {name: employee_id, type: text, description: "the employee number"}
+      - {name: year, type: integer, description: "the calendar year"}
+      - {name: vacation_entitlement_days, type: real, description: "vacation days for the year"}
+      - {name: vacation_taken_days, type: real, description: "vacation days taken so far"}
+      - {name: vacation_remaining_days, type: real, description: "vacation days left"}
+      - {name: sick_entitlement_days, type: integer, description: "sick days for the year"}
+      - {name: sick_used_days, type: integer, description: "sick days used"}
+      - {name: sick_remaining_days, type: integer, description: "sick days left"}
+      - {name: personal_entitlement_days, type: integer, description: "personal days for the year"}
+      - {name: personal_used_days, type: integer, description: "personal days used"}
+      - {name: personal_remaining_days, type: integer, description: "personal days left"}
+      - {name: floating_entitlement_days, type: integer, description: "floating days for the year"}
+      - {name: floating_used_days, type: integer, description: "floating days used"}
+      - {name: as_of_date, type: text, description: "the date of the balances, YYYY-MM-DD"}
+  - name: policy_exceptions_log
+    file: policy_exceptions_log.csv
+    description: HR-only log of approved or declined policy exceptions
+    columns:
+      - {name: exception_id, type: text, description: "the exception number"}
+      - {name: policy_id, type: text, description: "the policy the exception applies to"}
+      - {name: exception, type: text, description: "what was requested"}
+      - {name: employee_id, type: text, description: "the employee number"}
+      - {name: approver_role, type: text, description: "the role that decided"}
+      - {name: decision, type: text, description: "Approved, Declined or Approved with conditions"}
+      - {name: decision_date, type: text, description: "the decision date, YYYY-MM-DD"}

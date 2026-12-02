@@ -32,7 +32,8 @@ file name at build time; CSV tables are written by file name.
 
 Run:  python3 build_gold_set.py [--corpus PATH]
 The corpus folder is taken from --corpus, then the HR_CORPUS_DIR environment variable,
-then ../extracted/... next to this folder (its place in the corpus repository). PATH may
+then ../data/hr_corpus/... (its place in TD-One-HR-AI2), then ../extracted/... next to
+this folder (its place in the corpus repository). PATH may
 be the ``hr_documents_CC_BY_SA_4.0`` folder itself or any folder above it, such as a
 clone of https://github.com/rouzbeh-afrasiabi/the_bank_hr_corpus after unzipping.
 Writes: gold_set.jsonl (questions answered from .md documents, plus nulls),
@@ -60,7 +61,11 @@ HERE = Path(__file__).resolve().parent
 Row = dict[str, Any]  # a source row, or a JSONL record
 Register = dict[str, dict[str, str]]  # policy_register.csv keyed by file name
 CORPUS_FOLDER = "hr_documents_CC_BY_SA_4.0"
-DEFAULT_CORPUS = HERE.parent / "extracted" / "The_Bank_HR_Corpus_CC_BY_SA_4.0" / CORPUS_FOLDER
+DEFAULT_CORPORA = [
+    HERE.parent / "data" / "hr_corpus" / CORPUS_FOLDER,  # in TD-One-HR-AI2
+    HERE.parent / "extracted" / "The_Bank_HR_Corpus_CC_BY_SA_4.0" / CORPUS_FOLDER,  # in the corpus repo
+]
+DEFAULT_CORPUS = next((p for p in DEFAULT_CORPORA if p.is_dir()), DEFAULT_CORPORA[0])
 CORPUS = DEFAULT_CORPUS  # set by main() from --corpus or HR_CORPUS_DIR
 MAX_QUESTIONS = 100  # the set is capped at 100 rows
 
@@ -1993,7 +1998,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help=f"the {CORPUS_FOLDER} folder, or a folder above it "
-        "(default: $HR_CORPUS_DIR, then ../extracted/... next to this folder)",
+        "(default: $HR_CORPUS_DIR, then ../data/hr_corpus/..., then ../extracted/...)",
     )
     args = parser.parse_args(argv)
     given = args.corpus or (Path(os.environ["HR_CORPUS_DIR"]) if os.environ.get("HR_CORPUS_DIR") else None)
