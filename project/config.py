@@ -100,12 +100,23 @@ THRESHOLD = 0.676
 THRESHOLD_MARGIN = 0.01  # keeps answerable rows a little above the line
 
 # --- LLM ---------------------------------------------------------------------------
-# False: a fake LLM that cites the top chunk (checks the target numbers).
+# False: a fake LLM that cites the top chunk (checks retrieval and the threshold only).
 # True: the real model through call_real_llm(). The key lives in .env, never here.
-USE_REAL_LLM = False
+# True from Stage 1: every reported run uses the real model. Tests use fakes either way.
+USE_REAL_LLM = True
 LLM_MODEL = "Qwen3_6-35B-A3B"  # through the Vector proxy (URL and key in .env)
 LLM_MAX_TOKENS = 512  # enough for a short answer plus the JSON around it
 LLM_TIMEOUT_SECONDS = 60  # a slower reply counts as a failure: answer() says "I don't know"
+
+# --- Grader ------------------------------------------------------------------------
+# The eval's answer grader (judge_with_llm) uses a different, stronger model than the
+# one answering, so the answering model never grades its own work. Paid, about $0.30
+# per 32-question run. Keep it fixed across runs that are compared with each other.
+JUDGE_MODEL = "claude-sonnet-5-5"
+JUDGE_MAX_TOKENS = 1024  # the grader's JSON is longer than an answer's
+# A run stops once its estimated spend passes this many dollars (a guard against a
+# runaway loop, not a budget). ADVANCED_RAG_SPEND_LIMIT_USD in .env overrides it.
+SPEND_LIMIT_USD = 2.0
 
 # --- Answers -----------------------------------------------------------------------
 # Shown whenever answer() can't answer.

@@ -163,3 +163,16 @@ def test_retrieval_only_uses_same_scorer_without_status_metrics(tmp_path: Any) -
     assert (run_dir / "traces.jsonl").is_file()
     assert (run_dir / "summary.json").is_file()
     assert (run_dir / "setup.json").is_file()
+
+
+@pytest.mark.parametrize(
+    "reply",
+    ['{"a": 1}', '```json\n{"a": 1}\n```', '```\n{"a": 1}\n```  '],
+)
+def test_strip_code_fence_leaves_plain_json(reply: str) -> None:
+    """The grader's JSON parses whether or not the model wraps it in a fence."""
+    import json  # noqa: PLC0415
+
+    from project.pipeline.eval import _strip_code_fence  # noqa: PLC0415
+
+    assert json.loads(_strip_code_fence(reply)) == {"a": 1}
