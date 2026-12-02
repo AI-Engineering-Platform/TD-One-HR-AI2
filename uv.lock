@@ -278,7 +278,7 @@ dev = [
 
 [[package]]
 name = "aieng-platform-onboard"
-version = "0.7.6"
+version = "0.7.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "authlib" },
@@ -302,9 +302,9 @@ dependencies = [
     { name = "virtualenv" },
     { name = "weaviate-client" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5e/0c/094325df86f6dbc9b8d1df562e3fa6a0217b51c44c55627b4ffb4c390fcb/aieng_platform_onboard-0.7.6.tar.gz", hash = "sha256:bd3e1dd3588db34f85509a0980bb216c8615f6d646b6eac9e8b30c6a03bc8da3", size = 46994, upload-time = "2026-10-29T20:36:13.069Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/48/96/a502b903b0f4d9f9d2bf8df4f1da432bd0023c99afc4f1dce64425eaa711/aieng_platform_onboard-0.7.8.tar.gz", hash = "sha256:b63d3fa7ee1d6ec5153b41e2d38043784897d581643fecd04aff1ae27a8e862a", size = 63125, upload-time = "2026-11-25T15:13:48.464Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/b3/6d2527cc1888eadf0234408785e42f355cec3a289cc3b4d32dde65dcd971/aieng_platform_onboard-0.7.6-py3-none-any.whl", hash = "sha256:32cc5904be8a770583d34725c8c880bf5beecb053a010cd75c16f06c4aa8f8ec", size = 59430, upload-time = "2026-10-29T20:36:11.704Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/bd/0d2338a1284a0f03ef93a3856d4154d3ccb363a1f556f10af326ac40a83b/aieng_platform_onboard-0.7.8-py3-none-any.whl", hash = "sha256:e75a6462d5f109e462fb508d1c6f3390f5ed9b3babfdf6303ba92ef215d90971", size = 75573, upload-time = "2026-11-25T15:13:47.372Z" },
 ]
 
 [[package]]
