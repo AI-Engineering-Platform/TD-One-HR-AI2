@@ -45,6 +45,12 @@ Rows whose outcome changed:
 - Unchanged: hr-041 still refused by the cutoff (reranker 0.090), hr-056 still a retrieval miss, hr-068 and hr-071 still answered when they should be declined (both pipelines score them high, so no cutoff can catch them).
 - Gold document in top 5 dropped from 15 to 14 (hr-011, hr-023 lose the gold chunk but are still answered correctly).
 
+## Why gold-in-top-5 went down, and the weight sweep
+
+The two lost rows are both passages that dense search ranks high and keyword search ranks low, so the 0.8 keyword weight buries them before the reranker sees them. hr-023: the gold passage is the job description's "Overtime eligibility, Canada" table row, which every job description has and which doesn't contain "Payroll Specialist" (that's in the title chunk); dense ranks it 3rd, keyword 86th (past the top 50), so it misses the 20 candidates. hr-011: dense 4th, keyword 19th, merged 6th, reranked 6th.
+
+A sweep on the tuning half (dense weight 0.2 to 0.8, 20 or 40 candidates; `project/eval/stage1_fusion_sweep.json`, rule fixed beforehand) found the gold passage for all 19 answerable rows in every setting, so it can't pick a weight; the settings stay as they are. Lowering the keyword weight because of hr-011 and hr-023 would tune on the test half. The likelier fix is chunking: a job description table row carries no job title, so adding the document title to each chunk would help both arms (December chunking item).
+
 ## Decision
 
 Kept as a technique, behind `PIPELINE = "hybrid_rerank"`; the default stays `baseline`, and the demo stays on `baseline-v1`. It meets the three conditions in `project/docs/day2.md`: more correct answers (14/18 vs 13/18 + 1 partial), leaks still 0, and a reranker cutoff that works on the tuning half (5 of 14 no-answer rows caught, no answerable row refused).

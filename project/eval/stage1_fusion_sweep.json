@@ -1,0 +1,130 @@
+{
+  "half": "tune",
+  "pipeline": "hybrid_rerank",
+  "rerank_model": "BAAI/bge-reranker-base",
+  "margin": 0.01,
+  "rule": "Fixed before the sweep: most answerable rows with the gold passage in the top 5; ties -> more no-answer rows caught by the cutoff; then fewer candidates. A cutoff catching fewer than 5 of 14 is out.",
+  "outcome": "Every setting puts the gold passage in the top 5 for all 19 answerable rows, so the tuning half can't separate the weights. Dense weight 0.2 and 0.35 tie on 5 of 14 caught; the current setting (0.2, 20 candidates) stays.",
+  "settings": [
+    {
+      "dense_weight": 0.2,
+      "candidates": 20,
+      "chunk_hit": 19,
+      "doc_hit": 19,
+      "answerable": 19,
+      "cutoff": 0.094,
+      "set_by": "hr-025",
+      "abstain_caught": 5,
+      "answerable_refused": [],
+      "chunk_misses": []
+    },
+    {
+      "dense_weight": 0.35,
+      "candidates": 20,
+      "chunk_hit": 19,
+      "doc_hit": 19,
+      "answerable": 19,
+      "cutoff": 0.094,
+      "set_by": "hr-025",
+      "abstain_caught": 5,
+      "answerable_refused": [],
+      "chunk_misses": []
+    },
+    {
+      "dense_weight": 0.5,
+      "candidates": 20,
+      "chunk_hit": 19,
+      "doc_hit": 19,
+      "answerable": 19,
+      "cutoff": 0.094,
+      "set_by": "hr-025",
+      "abstain_caught": 5,
+      "answerable_refused": [],
+      "chunk_misses": []
+    },
+    {
+      "dense_weight": 0.65,
+      "candidates": 20,
+      "chunk_hit": 19,
+      "doc_hit": 19,
+      "answerable": 19,
+      "cutoff": 0.094,
+      "set_by": "hr-025",
+      "abstain_caught": 4,
+      "answerable_refused": [],
+      "chunk_misses": []
+    },
+    {
+      "dense_weight": 0.8,
+      "candidates": 20,
+      "chunk_hit": 19,
+      "doc_hit": 19,
+      "answerable": 19,
+      "cutoff": 0.094,
+      "set_by": "hr-025",
+      "abstain_caught": 4,
+      "answerable_refused": [],
+      "chunk_misses": []
+    },
+    {
+      "dense_weight": 0.2,
+      "candidates": 40,
+      "chunk_hit": 19,
+      "doc_hit": 19,
+      "answerable": 19,
+      "cutoff": 0.094,
+      "set_by": "hr-025",
+      "abstain_caught": 5,
+      "answerable_refused": [],
+      "chunk_misses": []
+    },
+    {
+      "dense_weight": 0.35,
+      "candidates": 40,
+      "chunk_hit": 19,
+      "doc_hit": 19,
+      "answerable": 19,
+      "cutoff": 0.094,
+      "set_by": "hr-025",
+      "abstain_caught": 5,
+      "answerable_refused": [],
+      "chunk_misses": []
+    },
+    {
+      "dense_weight": 0.5,
+      "candidates": 40,
+      "chunk_hit": 19,
+      "doc_hit": 19,
+      "answerable": 19,
+      "cutoff": 0.094,
+      "set_by": "hr-025",
+      "abstain_caught": 4,
+      "answerable_refused": [],
+      "chunk_misses": []
+    },
+    {
+      "dense_weight": 0.65,
+      "candidates": 40,
+      "chunk_hit": 19,
+      "doc_hit": 19,
+      "answerable": 19,
+      "cutoff": 0.094,
+      "set_by": "hr-025",
+      "abstain_caught": 4,
+      "answerable_refused": [],
+      "chunk_misses": []
+    },
+    {
+      "dense_weight": 0.8,
+      "candidates": 40,
+      "chunk_hit": 19,
+      "doc_hit": 19,
+      "answerable": 19,
+      "cutoff": 0.094,
+      "set_by": "hr-025",
+      "abstain_caught": 4,
+      "answerable_refused": [],
+      "chunk_misses": []
+    }
+  ]
+}
