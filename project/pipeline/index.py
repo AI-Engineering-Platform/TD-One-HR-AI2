@@ -7,6 +7,7 @@ once per process and returns the same one after that.
 from __future__ import annotations
 
 import csv
+import json
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -22,8 +23,10 @@ from project.config import (
     CORPUS_DIR,
     DOC_IDS,
     EMBED_MODEL,
+    GOLD_SET_PATH,
     ROLE_OF_AUDIENCE,
 )
+from project.pipeline.stage1 import in_stage1_corpus
 
 
 @dataclass(frozen=True)
@@ -42,13 +45,40 @@ def load_register() -> dict[str, dict[str, str]]:
 
 
 def load_documents(register: dict[str, dict[str, str]]) -> list[Any]:
-    """Load the DOC_IDS documents, or every registered one when DOC_IDS is None."""
-    wanted = set(DOC_IDS) if DOC_IDS is not None else set(register)
+    """Load the DOC_IDS documents, or the Stage 1 corpus when DOC_IDS is None."""
+    if DOC_IDS is not None:
+        wanted = set(DOC_IDS)
+    else:
+        wanted = {doc_id for doc_id in register if in_stage1_corpus(doc_id, register)}
     documents = [d for d in load_folder(CORPUS_DIR) if d.doc_id in wanted]
     missing = wanted - {d.doc_id for d in documents}
     if missing:
         raise FileNotFoundError(f"{len(missing)} documents not found in {CORPUS_DIR}: {sorted(missing)}")
     return documents
+
+
+def check_gold_offsets(documents: list[Any], gold_rows: list[dict[str, Any]]) -> None:
+    """Stop if any gold quote in a loaded document no longer sits at its offsets.
+
+    The gold set marks answers by character offsets, so a changed corpus file would
+    move them and hit@5 would drop with no error. Evidence in documents that aren't
+    loaded is skipped.
+    """
+    text_of = {d.doc_id: d.text for d in documents}
+    moved = [
+        f"{row['query_id']} {e['doc_id']} [{e['start']}:{e['end']}]"
+        for row in gold_rows
+        for e in row["evidence"]
+        if e["doc_id"] in text_of and text_of[e["doc_id"]][e["start"] : e["end"]] != e["quote"]
+    ]
+    if moved:
+        raise ValueError(f"{len(moved)} gold quotes no longer match the corpus text: {moved}")
+
+
+def load_gold_rows() -> list[dict[str, Any]]:
+    """Read every row of the gold set."""
+    with GOLD_SET_PATH.open(encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
 
 
 def build_chunks(documents: list[Any], register: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
@@ -76,7 +106,9 @@ def build_chunks(documents: list[Any], register: dict[str, dict[str, str]]) -> l
 def get_index() -> Index:
     """Build the index once (about 10 seconds for the 13 Day 1 documents)."""
     register = load_register()
-    chunks = build_chunks(load_documents(register), register)
+    documents = load_documents(register)
+    check_gold_offsets(documents, load_gold_rows())
+    chunks = build_chunks(documents, register)
     embedder = SentenceTransformerEmbedder(EMBED_MODEL)
     vectors = np.array(embedder.encode([c["text"] for c in chunks]))
     return Index(chunks, vectors, embedder)
@@ -86,6 +118,7 @@ if __name__ == "__main__":
     from collections import Counter
 
     index = get_index()
+    print(f"documents: {len({c['doc_id'] for c in index.chunks})}")
     print(f"chunks: {len(index.chunks)}   vectors: {index.vectors.shape}")
     print("audience:", dict(Counter(c["audience"] for c in index.chunks)))
     print("first chunk:", index.chunks[0]["chunk_id"])

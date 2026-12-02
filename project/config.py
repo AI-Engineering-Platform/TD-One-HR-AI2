@@ -54,9 +54,10 @@ DAY1_DOC_IDS = [
     "HR-PRC-002_workplace-investigation-procedure.md",
 ]
 
-# The documents to index. None means every document in the corpus register
-# (Stage 1 and later).
-DOC_IDS: list[str] | None = DAY1_DOC_IDS
+# The documents to index. None means the Stage 1 corpus: every English `Current`
+# document in the register, 247 of them (the rule is stage1.in_stage1_corpus).
+# Set DAY1_DOC_IDS to rebuild the Day 1 index (also kept at the baseline-v1 tag).
+DOC_IDS: list[str] | None = None
 
 # --- Roles and access --------------------------------------------------------------
 # One role per audience level in the register, ranked like the gold set's scorer:
@@ -64,8 +65,8 @@ DOC_IDS: list[str] | None = DAY1_DOC_IDS
 ROLES = ("Employee", "Manager", "HR", "HR leadership")
 
 # Maps the register's `audience` column to the role that may see the document.
-# None of the 13 Day 1 documents is a Managers or HR leadership document,
-# so those two roles first matter in Stage 1.
+# None of the 13 Day 1 documents is a Managers or HR leadership document;
+# Stage 1 brings in 9 Managers and 4 HR leadership documents.
 ROLE_OF_AUDIENCE = {
     "Employees": "Employee",
     "Managers": "Manager",
