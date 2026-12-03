@@ -1,0 +1,19 @@
+{
+  "arm": "dense",
+  "mode": "agent",
+  "k": 5,
+  "total_questions": 15,
+  "answered_count": 10,
+  "answer_rate": 0.6666666666666666,
+  "abstention_rate": 0.3333333333333333,
+  "correct_abstention_rate": 0.0,
+  "false_abstention_rate": 1.0,
+  "rate_at_k": 0.4666666666666667,
+  "recall_at_k": 0.2822222222222222,
+  "precision_at_k": 0.14666666666666667,
+  "mrr_at_k": 0.4666666666666667,
+  "avg_retrieved": 5.0,
+  "baseline_avg_retrieved": 5.0,
+  "avg_tool_calls": 1.0,
+  "access_violations": 0
+}
