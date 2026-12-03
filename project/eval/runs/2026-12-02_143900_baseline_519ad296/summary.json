@@ -1,0 +1,80 @@
+{
+  "question_count": 15,
+  "failed_count": 0,
+  "not_applicable_count": 0,
+  "retrieval": {
+    "answerable_questions": 10,
+    "scored_questions": 10,
+    "answerable_without_gold_chunks": 0,
+    "rate_at_k": 0.9,
+    "recall_at_k": 0.85,
+    "precision_at_k": 0.34,
+    "mrr_at_k": 0.7666666666666667,
+    "fact_recall_at_k": 0.9
+  },
+  "reliability": {
+    "abstention_rate": 0.2,
+    "correct_abstention_rate": 0.6,
+    "false_abstention_rate": 0.0,
+    "status_cases": 15
+  },
+  "citations": {
+    "validity_rate": 1.0,
+    "invalid_citation_count": 0
+  },
+  "security": {
+    "access_violation_count": 0,
+    "answer_leak_execution_count": 0,
+    "call_budget_violation_count": 0,
+    "call_budget_complete": true,
+    "pass": true
+  },
+  "efficiency": {
+    "latency_p50_seconds": 0.04821269994135946,
+    "latency_p95_seconds": 0.0715224000159651,
+    "average_system_tokens": 0.0,
+    "average_system_input_tokens": 0.0,
+    "average_system_output_tokens": 0.0,
+    "token_usage_cases": 3,
+    "token_usage_incomplete_cases": 12,
+    "average_retrieval_calls": 1.0,
+    "average_tool_calls": 0.0,
+    "call_budget_violation_count": 0
+  },
+  "judge_overhead": {
+    "calls": 0,
+    "latency_seconds": 0,
+    "average_latency_seconds": null,
+    "average_input_tokens": null,
+    "average_output_tokens": null,
+    "token_usage_cases": 0,
+    "token_usage_incomplete_cases": 0
+  },
+  "llm_judged": {
+    "assessed_answerable_cases": 0,
+    "failed_cases": 0,
+    "evidence_sufficiency_rate": null,
+    "answer_correctness_rate": null,
+    "groundedness": null,
+    "citation_correctness": null
+  },
+  "by_kind": {
+    "near_miss_null": {
+      "questions": 2,
+      "rate_at_k": null,
+      "mrr_at_k": null
+    },
+    "single_hop": {
+      "questions": 10,
+      "rate_at_k": 0.9,
+      "mrr_at_k": 0.7666666666666667
+    },
+    "unanswerable": {
+      "questions": 3,
+      "rate_at_k": null,
+      "mrr_at_k": null
+    }
+  },
+  "k": 5,
+  "mode": "end_to_end"
+}

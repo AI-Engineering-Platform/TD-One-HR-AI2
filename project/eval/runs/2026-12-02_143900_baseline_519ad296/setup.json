@@ -1,0 +1,60 @@
+{
+  "pipeline": "baseline",
+  "mode": "end_to_end",
+  "k": 5,
+  "dataset_sha256": "49a4dcae164663a6e8e910415e78dd2ead8765dae17b5bd1dc03226dfd73e39d",
+  "corpus_sha256": "4b09135f0f3b38782e386c90d506550d53979331da1ac87b3b747926580835e7",
+  "permission_policy": "hr_gold_set/scoring.py",
+  "max_tool_calls": 0,
+  "judge_model": null,
+  "query_ids": [
+    "hr-004",
+    "hr-009",
+    "hr-020",
+    "hr-021",
+    "hr-028",
+    "hr-029",
+    "hr-031",
+    "hr-040",
+    "hr-045",
+    "hr-049",
+    "hr-051",
+    "hr-062",
+    "hr-063",
+    "hr-066",
+    "hr-067"
+  ],
+  "indexed_doc_ids": [
+    "HOW-001_how-to-request-vacation-in-myhr.md",
+    "HOW-034_how-to-take-bereavement-leave.md",
+    "HR-FAQ-001_employee-hr-faq.md",
+    "HR-GDE-002_retirement-and-savings-plan-guide.md",
+    "HR-MEMO-2026-002_payroll-correction-threshold-250.md",
+    "HR-POL-006_vacation-and-paid-time-off-policy.md",
+    "HR-POL-013_performance-improvement-policy.md",
+    "HR-POL-014_employment-status-and-classification-policy.md",
+    "HR-POL-026_bereavement-jury-duty-and-other-leaves-policy.md",
+    "HR-PRC-002_workplace-investigation-procedure.md",
+    "HR-PRC-005_calibration-and-salary-planning-guidelines.md",
+    "HR-PRC-008_privacy-request-and-incident-handling-procedure.md",
+    "HR-SUP-003_capital-markets-addendum.md"
+  ],
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "llm_model": "Qwen3_6-35B-A3B",
+  "use_real_llm": false,
+  "threshold": 0.676,
+  "run_id": "519ad296ceda4fa6b4a1717ca675b5d5",
+  "created_at": "2026-12-02T14:39:00.910659+00:00",
+  "role_mapping": {
+    "Employees": "Employee",
+    "Managers": "Manager",
+    "HR only": "HR",
+    "HR leadership": "HR"
+  },
+  "access_levels": {
+    "Employees": 0,
+    "Managers": 1,
+    "HR only": 2,
+    "HR leadership": 3
+  }
+}

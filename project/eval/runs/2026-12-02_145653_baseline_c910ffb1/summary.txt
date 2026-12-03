@@ -1,0 +1,8 @@
+Mode: end_to_end (K=5)
+Questions: 15; failed: 12; non-applicable: 0
+Rate@K: 0.0; Recall@K: 0.0; Precision@K: 0.0; MRR@K: 0.0
+Reliability: {'abstention_rate': 0.2, 'correct_abstention_rate': 0.6, 'false_abstention_rate': 0.0, 'status_cases': 3}
+Security pass: False; access violations: 12; answer leaks: 0; budget violations: 0
+Latency P50/P95 (s): 0.045808900031261146 / 0.05249789997469634
+Average system tokens: 0.0; retrieval calls: 1.0
+Judge metrics: {'assessed_answerable_cases': 0, 'failed_cases': 0, 'evidence_sufficiency_rate': None, 'answer_correctness_rate': None, 'groundedness': None, 'citation_correctness': None}

@@ -102,3 +102,11 @@ LLM_TIMEOUT_SECONDS = 60  # a slower reply counts as a failure: answer() says "I
 # Shown whenever answer() can't answer.
 # It never says whether a restricted document exists.
 IDK_ANSWER = "I couldn't find an answer in the documents available to your role."
+
+# --- Agent Arms Evaluation -------------------------------------------------------
+# Which arms to evaluate when running agent_evaluator.py.
+# Options: 'dense', 'dense-iterative', 'grep', 'grep-iterative', 'hybrid'
+# Set to None to evaluate all arms by default.
+# Set to a list of specific arms to evaluate only those:
+#   AGENT_ARMS_TO_EVALUATE = ['dense', 'hybrid', 'dense-iterative']
+AGENT_ARMS_TO_EVALUATE = None  # None means evaluate all 5 arms
