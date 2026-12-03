@@ -135,7 +135,9 @@ def main() -> None:
         parser.error("grading fake answers wastes money: set USE_REAL_LLM = True or pass --no-judge")
 
     mode = "end_to_end"
-    max_tool_calls = 0
+    # The agent's search cap is its tool-call budget; every other pipeline makes one
+    # search and no tool calls. AGENT_MAX_SEARCHES comes with the agentic pipeline.
+    max_tool_calls = config.AGENT_MAX_SEARCHES if pipeline == "agentic" else 0
     dataset = load_dataset(GOLD_SET_PATH)
     day1 = args.rows == "day1"
     if day1:
@@ -157,6 +159,7 @@ def main() -> None:
             pipeline=pipeline,
             max_tool_calls=max_tool_calls,
             judge=judge_with_llm if use_judge else None,
+            llm_model=LLM_MODEL if USE_REAL_LLM else None,
         )
 
     if use_judge:
@@ -183,6 +186,7 @@ def main() -> None:
         "max_tool_calls": max_tool_calls,
         "judge_model": JUDGE_MODEL if use_judge else None,
         "judge_cost_usd_estimate": judge_usd,
+        "llm_cost_usd_estimate": summary["efficiency"]["total_cost_usd"],
         "rows": args.rows,
         "query_ids": [row["query_id"] for row in rows],
         "indexed_doc_ids": indexed_doc_ids,

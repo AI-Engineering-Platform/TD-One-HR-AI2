@@ -29,3 +29,27 @@ def _row(expected, actual, top_score=0.9, correctness=None):
 )
 def test_outcome_names(row, named):
     assert outcome(row, cutoff=0.676) == named
+
+
+def test_stage3_rows_get_their_kind_and_stage1_rows_their_stratum():
+    from project.pipeline.compare_runs import type_of_row
+
+    def gold_row(kind, tags=()):
+        return {"kind": kind, "evidence": [{"doc_id": "a.md"}], "labels": {"tags": list(tags)}}
+
+    assert type_of_row(gold_row("comparison")) == "comparison"
+    assert type_of_row(gold_row("temporal")) == "temporal"
+    assert type_of_row(gold_row("single_hop")) == "answerable"
+    assert type_of_row(gold_row("single_hop", tags=["leak_test", "allowed"])) == "allowed"
+
+
+def test_cost_averages_skip_runs_saved_before_the_cost_columns():
+    from project.pipeline.compare_runs import _cell, tally
+
+    old = [_row("ANSWER", "ANSWER", correctness=1.0) | {"retrieval_scores": "", "context_leaks": "[]", "answer_leaks": "[]"}]
+    new = [dict(old[0], llm_calls="3", retrieval_calls="2", system_tokens="860", latency_seconds="4.5")]
+    assert _cell(tally(old, 0.5), "llm_calls") == "–"
+    t = tally(new, 0.5)
+    assert (_cell(t, "llm_calls"), _cell(t, "searches"), _cell(t, "tokens"), _cell(t, "seconds")) == (
+        "3.0", "2.0", "860", "4.5 s"
+    )
