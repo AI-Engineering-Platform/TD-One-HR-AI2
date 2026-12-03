@@ -386,11 +386,12 @@ def evaluate(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Run each case once and calculate deterministic metrics plus optional judge scores.
 
-    Every pipeline except ``agentic`` makes one search per question. The agent reports
-    its steps in ``trace``: ``{"type": "search", ...}`` per search (counted as both a
-    retrieval call and a tool call, against ``max_tool_calls``) and ``{"type":
-    "model_call", "input_tokens", "output_tokens"}`` per model call. ``llm_model``,
-    when given, prices each question's tokens with the package's price table.
+    Every pipeline except ``agentic`` makes one search per question. The agent
+    reports its steps in ``trace``: ``{"type": "search", ...}`` per search (both a
+    retrieval call and a tool call, held to ``max_tool_calls``) and
+    ``{"type": "model_call", "input_tokens", "output_tokens"}`` per model call.
+    ``llm_model``, when given, prices each question's tokens with the package's
+    price table.
     """
     single_search = pipeline != "agentic"
     if mode not in {"retrieval", "end_to_end"} or k <= 0 or max_tool_calls < 0:

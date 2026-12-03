@@ -7,7 +7,7 @@ superseded or draft document move to Stage 2, which adds those documents togethe
 with a document-status filter.
 
 There is no tuning/test split: nothing is picked on these rows. The agent uses the
-cutoffs already picked on the Stage 1 tuning half. The list is saved once and never redone.
+cutoffs already picked on the Stage 1 tuning half. The list is saved once, never redone.
 
 Run once:  python -m project.pipeline.stage3
 """

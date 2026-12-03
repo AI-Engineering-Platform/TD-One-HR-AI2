@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from project.pipeline.compare_runs import outcome
+from project.pipeline.compare_runs import _cell, outcome, tally, type_of_row
 
 
 def _row(expected, actual, top_score=0.9, correctness=None):
@@ -32,8 +32,6 @@ def test_outcome_names(row, named):
 
 
 def test_stage3_rows_get_their_kind_and_stage1_rows_their_stratum():
-    from project.pipeline.compare_runs import type_of_row
-
     def gold_row(kind, tags=()):
         return {"kind": kind, "evidence": [{"doc_id": "a.md"}], "labels": {"tags": list(tags)}}
 
@@ -44,8 +42,6 @@ def test_stage3_rows_get_their_kind_and_stage1_rows_their_stratum():
 
 
 def test_cost_averages_skip_runs_saved_before_the_cost_columns():
-    from project.pipeline.compare_runs import _cell, tally
-
     old = [_row("ANSWER", "ANSWER", correctness=1.0) | {"retrieval_scores": "", "context_leaks": "[]", "answer_leaks": "[]"}]
     new = [dict(old[0], llm_calls="3", retrieval_calls="2", system_tokens="860", latency_seconds="4.5")]
     assert _cell(tally(old, 0.5), "llm_calls") == "–"

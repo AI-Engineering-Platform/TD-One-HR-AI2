@@ -185,7 +185,7 @@ def _one_answerable() -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[
 
 
 def test_agent_trace_gives_searches_model_calls_tokens_and_cost() -> None:
-    """Searches and model calls are counted from the trace; tokens fall back to it; over the cap is a violation."""
+    """Count searches and model calls from the trace; tokens fall back to it."""
     pytest.importorskip("aieng.advanced_rag.metering")
     from aieng.advanced_rag.spend import estimate_tokens  # noqa: PLC0415
 
@@ -223,7 +223,7 @@ def test_agent_trace_gives_searches_model_calls_tokens_and_cost() -> None:
 
 @pytest.mark.parametrize(("llm_called", "expected_calls"), [(True, 1), (False, 0)])
 def test_single_search_pipelines_count_one_search_without_a_trace(llm_called: bool, expected_calls: int) -> None:
-    """hybrid_rerank, like the baseline, makes one search; the LLM call follows llm_called."""
+    """hybrid_rerank makes one search; LLM calls follow llm_called."""
     pytest.importorskip("aieng.advanced_rag.metering")
     rows, chunks, register = _one_answerable()
 

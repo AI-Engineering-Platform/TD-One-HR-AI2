@@ -3,7 +3,7 @@
     python -m project.pipeline.run_eval                     # Stage 1 test half, graded
     python -m project.pipeline.run_eval --rows day1         # the 15 Day 1 rows
     python -m project.pipeline.run_eval --rows stage3       # the 11 Stage 3 rows
-    python -m project.pipeline.run_eval --rows day3         # Stage 3 + Stage 1 test half (43)
+    python -m project.pipeline.run_eval --rows day3         # Stage 3 + Stage 1 test
     python -m project.pipeline.run_eval --no-judge          # skip the grader
     python -m project.pipeline.run_eval --pipeline hybrid_rerank   # hybrid + reranker
 

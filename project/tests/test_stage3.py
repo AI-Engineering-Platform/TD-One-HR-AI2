@@ -20,7 +20,7 @@ def _row(qid: str, kind: str = "comparison", gold=("cur.md", "cur2.md"), extra=(
 
 
 def test_keeps_stage3_kinds_with_current_gold_and_ignores_other_kinds() -> None:
-    """Keep the four Stage 3 kinds when all gold is indexed; Stage 1 kinds are not Stage 3."""
+    """Keep the four Stage 3 kinds when all gold is indexed; skip Stage 1 kinds."""
     rows = [
         _row("a"),
         _row("b", kind="temporal", gold=("cur.md",)),

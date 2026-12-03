@@ -131,6 +131,24 @@ COST_ROWS = (
 )
 
 
+def _cost_by_type(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, str]) -> list[str]:
+    """Return the per-type cost table: LLM calls, searches, tokens, seconds."""
+    label_a, label_b = a["setup"]["pipeline"], b["setup"]["pipeline"]
+    keys = ("llm_calls", "searches", "tokens", "seconds")
+    header = " | ".join(f"{name}, {label}" for name in ("LLM calls", "Searches", "Tokens", "Seconds")
+                        for label in (label_a, label_b))
+    lines = ["", "Cost by question type (per question):", "", f"| Type | {header} |", "|---" * 9 + "|"]
+    for kind in TYPES:
+        ra = [r for r in a["rows"] if type_of[r["query_id"]] == kind]
+        rb = [r for r in b["rows"] if type_of[r["query_id"]] == kind]
+        if not ra:
+            continue
+        xa, xb = tally(ra, a["setup"]["threshold"]), tally(rb, b["setup"]["threshold"])
+        cells = [_cell(x, key) for key in keys for x in (xa, xb)]
+        lines.append(f"| {kind} | " + " | ".join(cells) + " |")
+    return lines
+
+
 def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, str]) -> str:
     """Return the comparison as Markdown tables."""
     ids_a = [r["query_id"] for r in a["rows"]]
@@ -182,22 +200,7 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
         cells = [_cell(x, key) for key in ("correct", "declined") for x in (xa, xb)]
         lines.append(f"| {kind} | {len(ra)} | " + " | ".join(cells) + " |")
 
-    lines += [
-        "",
-        "Cost by question type (per question):",
-        "",
-        f"| Type | LLM calls, {label_a} | LLM calls, {label_b} | Searches, {label_a} | Searches, {label_b} "
-        f"| Tokens, {label_a} | Tokens, {label_b} | Seconds, {label_a} | Seconds, {label_b} |",
-        "|---|---|---|---|---|---|---|---|---|",
-    ]
-    for kind in TYPES:
-        ra = [r for r in a["rows"] if type_of[r["query_id"]] == kind]
-        rb = [r for r in b["rows"] if type_of[r["query_id"]] == kind]
-        if not ra:
-            continue
-        xa, xb = tally(ra, cut_a), tally(rb, cut_b)
-        cells = [_cell(x, key) for key in ("llm_calls", "searches", "tokens", "seconds") for x in (xa, xb)]
-        lines.append(f"| {kind} | " + " | ".join(cells) + " |")
+    lines += _cost_by_type(a, b, type_of)
 
     by_b = {r["query_id"]: r for r in b["rows"]}
     changed = []
