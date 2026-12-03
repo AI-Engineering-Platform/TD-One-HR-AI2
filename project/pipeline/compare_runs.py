@@ -18,7 +18,15 @@ from pathlib import Path
 from typing import Any
 
 
-TYPES = ("answerable", "allowed", "blocked", "null")
+TYPES = ("answerable", "allowed", "blocked", "null", "temporal", "comparison", "causal_chain", "bridge")
+
+
+def type_of_row(row: Mapping[str, Any]) -> str:
+    """Name a row's type: its kind for a Stage 3 row, its Stage 1 stratum otherwise."""
+    from project.pipeline.stage1 import stratum  # noqa: PLC0415
+    from project.pipeline.stage3 import STAGE3_KINDS  # noqa: PLC0415
+
+    return row["kind"] if row["kind"] in STAGE3_KINDS else stratum(row)
 
 
 def load_run(run_dir: Path) -> dict[str, Any]:
@@ -63,8 +71,14 @@ def leaks(row: Mapping[str, str]) -> int:
     return len(json.loads(row["context_leaks"] or "[]")) + len(json.loads(row["answer_leaks"] or "[]"))
 
 
+def _average(rows: Sequence[Mapping[str, str]], key: str) -> float | None:
+    """Average one numeric column over the rows that have it (older runs may not)."""
+    values = [float(r[key]) for r in rows if r.get(key) not in (None, "")]
+    return sum(values) / len(values) if values else None
+
+
 def tally(rows: Sequence[Mapping[str, str]], cutoff: float) -> dict[str, Any]:
-    """Count outcomes, hits and leaks over some rows."""
+    """Count outcomes, hits and leaks over some rows, and average their cost."""
     outcomes = [outcome(r, cutoff) for r in rows]
     hits = [h for h in (hit(r) for r in rows) if h is not None]
     answerable = sum(r["expected_status"] == "ANSWER" for r in rows)
@@ -79,6 +93,11 @@ def tally(rows: Sequence[Mapping[str, str]], cutoff: float) -> dict[str, Any]:
         "hits": sum(hits),
         "hit_rows": len(hits),
         "leaks": sum(leaks(r) for r in rows),
+        "llm_calls": _average(rows, "llm_calls"),
+        "searches": _average(rows, "retrieval_calls"),
+        "tokens": _average(rows, "system_tokens"),
+        "seconds": _average(rows, "latency_seconds"),
+        "cost_usd": _average(rows, "system_cost_usd"),
     }
 
 
@@ -91,7 +110,43 @@ def _cell(t: Mapping[str, Any], key: str) -> str:
         return f"{t['declined']}/{t['abstain']}{cut}" if t["abstain"] else "–"
     if key == "hits":
         return f"{t['hits']}/{t['hit_rows']}" if t["hit_rows"] else "–"
+    if key in COST_FORMATS:
+        return "–" if t[key] is None else COST_FORMATS[key].format(t[key])
     return str(t[key])
+
+
+COST_FORMATS = {
+    "llm_calls": "{:.1f}",
+    "searches": "{:.1f}",
+    "tokens": "{:,.0f}",
+    "seconds": "{:.1f} s",
+    "cost_usd": "${:.4f}",
+}
+COST_ROWS = (
+    ("llm_calls", "LLM calls per question"),
+    ("searches", "Searches per question"),
+    ("tokens", "Tokens per question"),
+    ("seconds", "Seconds per question (mean)"),
+    ("cost_usd", "LLM cost per question"),
+)
+
+
+def _cost_by_type(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, str]) -> list[str]:
+    """Return the per-type cost table: LLM calls, searches, tokens, seconds."""
+    label_a, label_b = a["setup"]["pipeline"], b["setup"]["pipeline"]
+    keys = ("llm_calls", "searches", "tokens", "seconds")
+    header = " | ".join(f"{name}, {label}" for name in ("LLM calls", "Searches", "Tokens", "Seconds")
+                        for label in (label_a, label_b))
+    lines = ["", "Cost by question type (per question):", "", f"| Type | {header} |", "|---" * 9 + "|"]
+    for kind in TYPES:
+        ra = [r for r in a["rows"] if type_of[r["query_id"]] == kind]
+        rb = [r for r in b["rows"] if type_of[r["query_id"]] == kind]
+        if not ra:
+            continue
+        xa, xb = tally(ra, a["setup"]["threshold"]), tally(rb, b["setup"]["threshold"])
+        cells = [_cell(x, key) for key in keys for x in (xa, xb)]
+        lines.append(f"| {kind} | " + " | ".join(cells) + " |")
+    return lines
 
 
 def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, str]) -> str:
@@ -123,6 +178,8 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
         lines.append(f"| {name} | {_cell(ta, key)} | {_cell(tb, key)} |")
     for key, name in (("latency_p50_seconds", "Latency p50"), ("latency_p95_seconds", "Latency p95")):
         lines.append(f"| {name} | {ea[key]:.1f} s | {eb[key]:.1f} s |")
+    for key, name in COST_ROWS:
+        lines.append(f"| {name} | {_cell(ta, key)} | {_cell(tb, key)} |")
     cost_a, cost_b = a["setup"].get("judge_cost_usd_estimate"), b["setup"].get("judge_cost_usd_estimate")
     if cost_a is not None and cost_b is not None:
         lines.append(f"| Grader cost | ${cost_a:.2f} | ${cost_b:.2f} |")
@@ -143,6 +200,8 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
         cells = [_cell(x, key) for key in ("correct", "declined") for x in (xa, xb)]
         lines.append(f"| {kind} | {len(ra)} | " + " | ".join(cells) + " |")
 
+    lines += _cost_by_type(a, b, type_of)
+
     by_b = {r["query_id"]: r for r in b["rows"]}
     changed = []
     for row in sorted(a["rows"], key=lambda r: r["query_id"]):
@@ -161,14 +220,13 @@ def main() -> None:
     """Print the comparison of two run folders."""
     from project.config import GOLD_SET_PATH, RUNS_DIR  # noqa: PLC0415
     from project.pipeline.eval import load_dataset  # noqa: PLC0415
-    from project.pipeline.stage1 import stratum  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("run_a", help="run folder, or its name under project/eval/runs")
     parser.add_argument("run_b")
     args = parser.parse_args()
     runs = [load_run(Path(r) if Path(r).is_dir() else RUNS_DIR / r) for r in (args.run_a, args.run_b)]
-    type_of = {row["query_id"]: stratum(row) for row in load_dataset(GOLD_SET_PATH)}
+    type_of = {row["query_id"]: type_of_row(row) for row in load_dataset(GOLD_SET_PATH)}
     print(compare(*runs, type_of))
 
 

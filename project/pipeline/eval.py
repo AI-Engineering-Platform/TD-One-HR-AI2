@@ -196,11 +196,33 @@ def _calls(output: Mapping[str, Any], events: Sequence[Mapping[str, Any]], name:
         elif isinstance(count, Sequence) and not isinstance(count, (str, bytes)):
             counts.append(len(count))
         elif event.get("type") in (
-            (kind, f"{kind}_call", "retrieval", "retrieve", "lookup")
-            if kind == "tool" else (kind, f"{kind}_call")
+            (kind, f"{kind}_call", "retrieval", "retrieve", "lookup", "search")
+            if kind == "tool" else (kind, f"{kind}_call", "search")
         ):
             counts.append(1)
     return sum(counts) if counts else None
+
+
+def _model_calls(events: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Return the trace's model-call events (``{"type": "model_call", ...}``)."""
+    return [event for event in events if event.get("type") == "model_call"]
+
+
+def _traced_tokens(model_events: Sequence[Mapping[str, Any]]) -> tuple[int, int] | None:
+    """Sum the tokens the model-call events report, or None if any event lacks them."""
+    pairs = [_token_pair(event) for event in model_events]
+    if not pairs or any(pair is None for pair in pairs):
+        return None
+    return sum(p[0] for p in pairs), sum(p[1] for p in pairs)
+
+
+def _llm_cost_usd(model: str | None, usage: tuple[int, int] | None) -> float | None:
+    """Estimate the answering model's dollars from the package's price table."""
+    if model is None or usage is None:
+        return None
+    from aieng.advanced_rag.spend import estimate_tokens  # noqa: PLC0415
+
+    return estimate_tokens(model, usage[0], usage[1])
 
 
 def _doc_id(
@@ -328,6 +350,8 @@ def _failed_record(row: Mapping[str, Any], role: str, expected: str, k: int, bud
         "system_input_tokens": None,
         "system_output_tokens": None,
         "system_usage_missing": True,
+        "llm_calls": None,
+        "system_cost_usd": None,
         "retrieval_calls": None,
         "tool_calls": None,
         "max_tool_calls": budget,
@@ -358,8 +382,18 @@ def evaluate(
     pipeline: str = "baseline",
     max_tool_calls: int = 0,
     judge: Judge | None = None,
+    llm_model: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Run each case once and calculate deterministic metrics plus optional judge scores."""
+    """Run each case once and calculate deterministic metrics plus optional judge scores.
+
+    Every pipeline except ``agentic`` makes one search per question. The agent
+    reports its steps in ``trace``: ``{"type": "search", ...}`` per search (both a
+    retrieval call and a tool call, held to ``max_tool_calls``) and
+    ``{"type": "model_call", "input_tokens", "output_tokens"}`` per model call.
+    ``llm_model``, when given, prices each question's tokens with the package's
+    price table.
+    """
+    single_search = pipeline != "agentic"
     if mode not in {"retrieval", "end_to_end"} or k <= 0 or max_tool_calls < 0:
         raise ValueError("mode, K, or tool-call budget is invalid")
     query_ids = [row.get("query_id") for row in rows]
@@ -382,7 +416,7 @@ def evaluate(
             except Exception as exc:
                 failed = _failed_record(filtered, role, expected, k, max_tool_calls, exc)
                 failed["latency_seconds"] = time.perf_counter() - started
-                if pipeline == "baseline" or mode == "retrieval":
+                if single_search or mode == "retrieval":
                     failed["retrieval_calls"], failed["tool_calls"] = 1, 0
                 if expected == "ANSWER":
                     failed["gold_chunk_ids"] = sorted(_gold_chunks(visible, chunks_by_id))
@@ -440,7 +474,7 @@ def evaluate(
             )
             tool_calls = _calls(output, events, "tool_calls", "tool")
             retrieval_calls = _calls(output, events, "retrieval_calls", "retrieval")
-            if pipeline == "baseline" or mode == "retrieval":
+            if single_search or mode == "retrieval":
                 retrieval_calls = 1 if retrieval_calls is None else retrieval_calls
                 tool_calls = 0 if tool_calls is None else tool_calls
 
@@ -451,8 +485,17 @@ def evaluate(
             missing_usage = question_usage.calls_missing_usage
             if usage is None and question_usage.calls and not missing_usage:
                 usage = (question_usage.prompt_tokens, question_usage.completion_tokens)
+            model_events = _model_calls(events)
+            if usage is None:
+                usage = _traced_tokens(model_events)
+            if model_events:
+                llm_calls = len(model_events)
+            elif question_usage.calls:
+                llm_calls = question_usage.calls
+            else:
+                llm_calls = 1 if output.get("llm_called") is True else 0
             if mode == "retrieval" or output.get("llm_called") is False:
-                usage = (0, 0)
+                usage, llm_calls = (0, 0), 0
             context_ids = _final_context(output, events, ranked, k)
             records.append({
                 "query_id": source["query_id"],
@@ -478,6 +521,8 @@ def evaluate(
                 "system_usage_missing": usage is None and (
                     missing_usage > 0 or output.get("llm_called") is True
                 ),
+                "llm_calls": llm_calls,
+                "system_cost_usd": _llm_cost_usd(llm_model, usage),
                 "retrieval_calls": retrieval_calls,
                 "tool_calls": tool_calls,
                 "max_tool_calls": max_tool_calls,
@@ -609,11 +654,13 @@ def summarize(records: Sequence[Mapping[str, Any]], k: int, mode: RunMode) -> di
     ]
     metrics_by_kind = {}
     for kind in sorted({str(row["kind"]) for row in records}):
+        rows_of_kind = [row for row in records if str(row["kind"]) == kind]
         items = [row for row in scored if str(row["kind"]) == kind]
         metrics_by_kind[kind] = {
-            "questions": sum(str(row["kind"]) == kind for row in records),
+            "questions": len(rows_of_kind),
             "rate_at_k": _mean(row["retrieval_scores"]["rate_at_k"] for row in items),
             "mrr_at_k": _mean(row["retrieval_scores"]["mrr_at_k"] for row in items),
+            **_cost_summary(rows_of_kind),
         }
 
     return {
@@ -651,6 +698,7 @@ def summarize(records: Sequence[Mapping[str, Any]], k: int, mode: RunMode) -> di
             "average_tool_calls": _mean(
                 row["tool_calls"] for row in records if row["tool_calls"] is not None
             ),
+            **_cost_summary(records),
             "call_budget_violation_count": budget_violations,
         },
         "judge_overhead": {
@@ -670,6 +718,23 @@ def summarize(records: Sequence[Mapping[str, Any]], k: int, mode: RunMode) -> di
         "by_kind": metrics_by_kind,
         "k": k,
         "mode": mode,
+    }
+
+
+def _cost_summary(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Average model calls, searches, tokens, seconds and dollars per question."""
+    def present(key: str) -> list[Any]:
+        return [row.get(key) for row in records if row.get(key) is not None]
+
+    costs = present("system_cost_usd")
+    latency = [row["latency_seconds"] for row in records]
+    return {
+        "average_llm_calls": _mean(present("llm_calls")),
+        "average_searches": _mean(present("retrieval_calls")),
+        "average_tokens": _mean(present("system_tokens")),
+        "latency_p50": statistics.median(latency) if latency else None,
+        "average_cost_usd": _mean(costs),
+        "total_cost_usd": sum(costs) if costs and len(costs) == len(records) else None,
     }
 
 
@@ -759,7 +824,7 @@ def save_run(
         "retrieved_ids", "gold_chunk_ids", "final_context_ids", "top_score", "answer", "citations",
         "citation_count", "invalid_citations", "retrieval_scores", "latency_seconds",
         "system_tokens", "system_input_tokens", "system_output_tokens", "system_usage_missing",
-        "retrieval_calls", "tool_calls", "max_tool_calls",
+        "llm_calls", "system_cost_usd", "retrieval_calls", "tool_calls", "max_tool_calls",
         "access_violation", "context_leaks", "answer_leaks", "unknown_evidence_ids",
         "permission_checks", "judge", "judge_error", "error",
     ]
@@ -795,6 +860,7 @@ def _differences(current: Mapping[str, Any], baseline: Mapping[str, Any]) -> dic
         ("reliability", "false_abstention_rate"),
         ("efficiency", "latency_p50_seconds"), ("efficiency", "latency_p95_seconds"),
         ("efficiency", "average_system_tokens"), ("efficiency", "average_retrieval_calls"),
+        ("efficiency", "average_llm_calls"),
         ("security", "access_violation_count"), ("security", "answer_leak_execution_count"),
         ("security", "call_budget_violation_count"),
     )
@@ -818,8 +884,12 @@ def _summary_text(summary: Mapping[str, Any]) -> str:
         f"Security pass: {security['pass']}; access violations: {security['access_violation_count']}; answer leaks: {security['answer_leak_execution_count']}; budget violations: {security['call_budget_violation_count']}",
         f"Latency P50/P95 (s): {efficiency['latency_p50_seconds']} / {efficiency['latency_p95_seconds']}",
         f"Average system tokens: {efficiency['average_system_tokens']}; retrieval calls: {efficiency['average_retrieval_calls']}",
+        f"Per question: LLM calls {efficiency.get('average_llm_calls')}; searches {efficiency.get('average_searches')}; "
+        f"LLM cost (USD) average {efficiency.get('average_cost_usd')}, total {efficiency.get('total_cost_usd')}",
         f"Judge metrics: {summary['llm_judged']}",
     ]
+    for kind, values in (summary.get("by_kind") or {}).items():
+        lines.append(f"  {kind}: {values}")
     if "baseline_differences" in summary:
         lines.append(f"Baseline differences: {summary['baseline_differences']}")
     return "\n".join(lines) + "\n"

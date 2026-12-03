@@ -176,3 +176,70 @@ def test_strip_code_fence_leaves_plain_json(reply: str) -> None:
     from project.pipeline.eval import _strip_code_fence  # noqa: PLC0415
 
     assert json.loads(_strip_code_fence(reply)) == {"a": 1}
+
+
+def _one_answerable() -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    rows = [_row("answerable", "public.md", "Employees")]
+    chunks = [{"chunk_id": "public.md::0000", "doc_id": "public.md", "start": 0, "end": 50, "text": "public"}]
+    return rows, chunks, {"public.md": {"audience": "Employees"}}
+
+
+def test_agent_trace_gives_searches_model_calls_tokens_and_cost() -> None:
+    """Count searches and model calls from the trace; tokens fall back to it."""
+    pytest.importorskip("aieng.advanced_rag.metering")
+    from aieng.advanced_rag.spend import estimate_tokens  # noqa: PLC0415
+
+    rows, chunks, register = _one_answerable()
+    trace = [
+        {"type": "model_call", "input_tokens": 100, "output_tokens": 10},
+        {"type": "search", "query": "q1", "returned_ids": ["public.md::0000"], "top_score": 0.8},
+        {"type": "model_call", "input_tokens": 300, "output_tokens": 20},
+        {"type": "search", "query": "q2", "returned_ids": [], "top_score": 0.5},
+        {"type": "model_call", "input_tokens": 400, "output_tokens": 30},
+    ]
+
+    def answer(_question: str, _role: str) -> dict[str, Any]:
+        return {
+            "retrieved_ids": ["public.md::0000"],
+            "status": "answer",
+            "answer": "Supported answer",
+            "citations": ["public.md::0000"],
+            "llm_called": True,
+            "trace": trace,
+        }
+
+    records, summary = evaluate(
+        rows, answer, chunks, register, pipeline="agentic", max_tool_calls=1, llm_model="claude-sonnet-5-5"
+    )
+
+    record = records[0]
+    assert (record["retrieval_calls"], record["tool_calls"], record["llm_calls"]) == (2, 2, 3)
+    assert (record["system_input_tokens"], record["system_output_tokens"]) == (800, 60)
+    assert record["system_cost_usd"] == estimate_tokens("claude-sonnet-5-5", 800, 60)
+    assert summary["security"]["call_budget_violation_count"] == 1
+    assert summary["efficiency"]["average_llm_calls"] == 3
+    assert summary["by_kind"]["single_hop"]["average_searches"] == 2
+
+
+@pytest.mark.parametrize(("llm_called", "expected_calls"), [(True, 1), (False, 0)])
+def test_single_search_pipelines_count_one_search_without_a_trace(llm_called: bool, expected_calls: int) -> None:
+    """hybrid_rerank makes one search; LLM calls follow llm_called."""
+    pytest.importorskip("aieng.advanced_rag.metering")
+    rows, chunks, register = _one_answerable()
+
+    def answer(_question: str, _role: str) -> dict[str, Any]:
+        return {
+            "retrieved_ids": ["public.md::0000"],
+            "status": "answer" if llm_called else "idk",
+            "answer": "Supported answer" if llm_called else "",
+            "citations": ["public.md::0000"] if llm_called else [],
+            "llm_called": llm_called,
+            "trace": [],
+        }
+
+    records, summary = evaluate(rows, answer, chunks, register, pipeline="hybrid_rerank")
+
+    assert (records[0]["retrieval_calls"], records[0]["tool_calls"]) == (1, 0)
+    assert records[0]["llm_calls"] == expected_calls
+    assert records[0]["system_cost_usd"] is None  # no llm_model given
+    assert summary["security"]["call_budget_violation_count"] == 0
