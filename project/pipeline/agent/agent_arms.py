@@ -5,18 +5,20 @@ parameters, and behavior. Similar to agent_native_retrieval.
 
 Available arms:
 - 'dense': Simple single-call dense search (baseline-like)
-- 'dense-iterative': Dense search with refinement for empty results
+- 'dense-iterative': Dense search with bounded query refinement
 - 'grep': Simple single-call grep search
 - 'grep-iterative': Grep search with refinement
-- 'dense-grep-hybrid': Try dense first, fallback to grep if no results
+- 'hybrid': Try dense first, then grep if evidence is insufficient
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+import re
+from collections.abc import Callable
+from typing import Any, Literal
 
-from project.agent.agent_tools import DenseSearchTool, GrepSearchTool, SearchResult
+from project.pipeline.agent.agent_tools import DenseSearchTool, GrepSearchTool, SearchResult
 from project.config import THRESHOLD, TOP_K
 
 
@@ -42,7 +44,7 @@ AGENT_ARMS = {
     ),
     "dense-iterative": AgentArm(
         name="dense-iterative",
-        description="Dense search with refinement for empty results",
+        description="Dense search with bounded query refinement",
         tool_type="dense",
         max_tool_calls=3,
         use_refinement=True,
@@ -56,14 +58,14 @@ AGENT_ARMS = {
     ),
     "grep-iterative": AgentArm(
         name="grep-iterative",
-        description="Grep search with refinement for empty results",
+        description="Grep search with bounded query refinement",
         tool_type="grep",
         max_tool_calls=3,
         use_refinement=True,
     ),
     "hybrid": AgentArm(
         name="hybrid",
-        description="Try dense first, fallback to grep if no results",
+        description="Try dense first, fallback to grep if evidence is insufficient",
         tool_type="hybrid",
         max_tool_calls=5,
         use_refinement=True,
@@ -72,10 +74,25 @@ AGENT_ARMS = {
 }
 
 
+_QUERY_STOPWORDS = frozenset(
+    "a an and are as at be by can could do does for from how i in is it my of "
+    "on or our the their they to was what when where which who why will with "
+    "would you your please tell me about under policy".split()
+)
+
+
+def _search_terms(question: str) -> list[str]:
+    """Prefer policy identifiers and distinctive words for literal searches."""
+    identifiers = re.findall(r"\b[A-Za-z]+(?:-[A-Za-z0-9]+)+\b", question)
+    words = re.findall(r"\b[A-Za-z0-9]+\b", question)
+    words = [word for word in words if len(word) >= 3 and word.lower() not in _QUERY_STOPWORDS]
+    return list(dict.fromkeys([*identifiers, *sorted(words, key=len, reverse=True)]))
+
+
 class AgentExecutor:
     """Executes an agent arm to retrieve documents for a question."""
 
-    def __init__(self, arm: AgentArm, role: str = "employee"):
+    def __init__(self, arm: AgentArm, role: str = "Employee"):
         self.arm = arm
         self.role = role
         self._init_tools()
@@ -92,7 +109,11 @@ class AgentExecutor:
         else:
             self.grep_tool = None
 
-    def execute(self, question: str) -> dict:
+    def execute(
+        self,
+        question: str,
+        evidence_checker: Callable[[list[dict[str, Any]], SearchResult], bool] | None = None,
+    ) -> dict:
         """Execute the arm's retrieval strategy.
 
         Returns:
@@ -102,79 +123,56 @@ class AgentExecutor:
             - search_history: List of SearchResult objects
             - reasoning: Human-readable trace of steps
         """
-        retrieved_chunks = []
-        search_history = []
+        retrieved_chunks: list[dict[str, Any]] = []
+        search_history: list[SearchResult] = []
         reasoning = [
             f"Agent arm: {self.arm.name}",
             f"Question: {question}",
             f"Role: {self.role}",
         ]
 
-        # Execute based on arm type
-        if self.arm.tool_type == "dense":
-            result = self.dense_tool.search(question)
+        terms = _search_terms(question)
+        first_tool = "dense" if self.arm.tool_type in ("dense", "hybrid") else "grep"
+        first_query = re.escape(terms[0] if terms else question) if first_tool == "grep" else question
+        attempts = [(first_tool, first_query)]
+        if self.arm.use_refinement:
+            if self.arm.tool_type == "dense":
+                attempts.extend(("dense", query) for query in [" ".join(terms), *terms])
+            elif self.arm.tool_type == "grep":
+                attempts.extend(("grep", re.escape(term)) for term in terms)
+            elif self.arm.fallback_tool == "grep":
+                attempts.extend(("grep", re.escape(term)) for term in (terms or [question]))
+
+        seen_queries: set[tuple[str, str]] = set()
+        for tool_name, query in attempts:
+            key = (tool_name, query.strip().lower())
+            if not key[1] or key in seen_queries:
+                continue
+            if len(search_history) >= self.arm.max_tool_calls:
+                break
+            seen_queries.add(key)
+            tool = self.dense_tool if tool_name == "dense" else self.grep_tool
+            if tool is None:
+                raise ValueError(f"Tool {tool_name!r} is not configured for {self.arm.name!r}")
+            result = tool.search(query)
             search_history.append(result)
-            retrieved_chunks.extend(result.hits)
             reasoning.append(result.trace_message)
 
-            # Refinement: if no results, try searching for key terms
-            if (
-                self.arm.use_refinement
-                and result.total_hits == 0
-                and len(search_history) < self.arm.max_tool_calls
-            ):
-                terms = [w for w in question.split() if len(w) > 4]
-                if terms:
-                    refined_query = terms[0]
-                    result2 = self.dense_tool.search(refined_query)
-                    search_history.append(result2)
-                    retrieved_chunks.extend(result2.hits)
-                    reasoning.append(
-                        f"Refinement: searched for key term '{refined_query}': {result2.trace_message}"
-                    )
+            if result.hits:
+                unique = {}
+                for chunk in [*result.hits, *retrieved_chunks]:
+                    unique.setdefault(chunk["chunk_id"], chunk)
+                retrieved_chunks = list(unique.values())[:TOP_K]
 
-        elif self.arm.tool_type == "grep":
-            result = self.grep_tool.search(question)
-            search_history.append(result)
-            retrieved_chunks.extend(result.hits)
-            reasoning.append(result.trace_message)
-
-            # Refinement: if no results, try key terms
-            if (
-                self.arm.use_refinement
-                and result.total_hits == 0
-                and len(search_history) < self.arm.max_tool_calls
-            ):
-                terms = [w for w in question.split() if len(w) > 4]
-                if terms:
-                    refined_query = terms[0]
-                    result2 = self.grep_tool.search(refined_query)
-                    search_history.append(result2)
-                    retrieved_chunks.extend(result2.hits)
-                    reasoning.append(
-                        f"Refinement: searched for term '{refined_query}': {result2.trace_message}"
-                    )
-
-        elif self.arm.tool_type == "hybrid":
-            # Try dense first
-            result = self.dense_tool.search(question)
-            search_history.append(result)
-            retrieved_chunks.extend(result.hits)
-            reasoning.append(f"Hybrid (attempt 1 - dense): {result.trace_message}")
-
-            # If no results, try fallback tool
-            if (
-                result.total_hits == 0
-                and self.arm.fallback_tool
-                and len(search_history) < self.arm.max_tool_calls
-            ):
-                if self.arm.fallback_tool == "grep":
-                    result2 = self.grep_tool.search(question)
-                    search_history.append(result2)
-                    retrieved_chunks.extend(result2.hits)
-                    reasoning.append(
-                        f"Hybrid (attempt 2 - fallback to grep): {result2.trace_message}"
-                    )
+            if evidence_checker is not None:
+                sufficient = evidence_checker(retrieved_chunks, result)
+            else:
+                sufficient = bool(result.hits) and (
+                    result.tool_used == "grep" or result.hits[0]["score"] >= THRESHOLD
+                )
+            if sufficient or not self.arm.use_refinement:
+                break
+            reasoning.append("Evidence insufficient; trying another search if budget permits.")
 
         return {
             "retrieved_chunks": retrieved_chunks,

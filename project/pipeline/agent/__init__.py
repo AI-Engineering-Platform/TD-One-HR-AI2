@@ -18,31 +18,25 @@ Configuration-driven from config.py:
 
 Usage:
     # Quick comparison on a question
-    from project.agent import agent_answer
+    from project.pipeline.agent import agent_answer
     result = agent_answer("What is the leave policy?", role='Employee', arm='dense')
 
     # Quick comparison on multiple questions
-    from project.agent import run_agent_arms, print_report, load_day1_questions
+    from project.pipeline.agent import run_agent_arms, print_report, load_day1_questions
     report = run_agent_arms(arms=['dense', 'hybrid'])  # Uses DAY1_DOC_IDS and GOLD_SET_PATH
     print_report(report)
     
     # Professional evaluation with official metrics
-    from project.agent import evaluate_all_arms, print_metrics_table
-    all_metrics = evaluate_all_arms()  # Respects AGENT_ARMS_TO_EVALUATE from config
-    print_metrics_table(all_metrics)
+    from project.pipeline.agent import evaluate_all_arms
+    summaries = evaluate_all_arms()  # Respects AGENT_ARMS_TO_EVALUATE from config
 """
 
 from __future__ import annotations
 
-from project.agent.agent import agent_answer
-from project.agent.agent_arms import AGENT_ARMS, AgentArm, AgentExecutor
-from project.agent.agent_evaluator import (
-    ArmMetrics,
-    evaluate_all_arms,
-    evaluate_arm,
-    print_metrics_table,
-)
-from project.agent.agent_report import (
+from project.pipeline.agent.agent import agent_answer
+from project.pipeline.agent.agent_arms import AGENT_ARMS, AgentArm, AgentExecutor
+from project.pipeline.agent.agent_evaluator import evaluate_all_arms
+from project.pipeline.agent.agent_report import (
     ComparisonResult,
     EvaluationReport,
     compare_arms_on_question,
@@ -50,7 +44,7 @@ from project.agent.agent_report import (
     print_report,
     run_agent_arms,
 )
-from project.agent.agent_tools import (
+from project.pipeline.agent.agent_tools import (
     DenseSearchTool,
     GrepSearchTool,
     SearchResult,
@@ -65,9 +59,6 @@ __all__ = [
     "load_day1_questions",
     # Professional evaluation
     "evaluate_all_arms",
-    "evaluate_arm",
-    "print_metrics_table",
-    "ArmMetrics",
     # Tools
     "DenseSearchTool",
     "GrepSearchTool",

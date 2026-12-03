@@ -14,7 +14,7 @@ Provides two levels of evaluation:
    - Fact recall from HR gold set scoring module
    - Access control audit, permission checks
    - Respects USE_REAL_LLM config for real LLM grading
-   - Functions: evaluate_arm(), evaluate_all_arms(), metrics_comparison()
+   - Function: evaluate_all_arms()
 
 Configuration-driven from config.py:
 - GOLD_SET_PATH: Location of gold set
@@ -24,24 +24,24 @@ Configuration-driven from config.py:
 - THRESHOLD: Score threshold for LLM calls
 
 Usage:
-    from project.agent import run_agent_arms, print_report
+    from project.pipeline.agent import run_agent_arms, print_report
     report = run_agent_arms()  # Quick comparison
     print_report(report)
     
-    from project.agent import evaluate_arm, print_metrics_table
-    records, summary = evaluate_arm('hybrid')  # Professional evaluation
-    # records include precision@k, recall@k, fact_recall, access control
+    from project.pipeline.agent import evaluate_all_arms
+    summaries = evaluate_all_arms(arms=['hybrid'])
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
-import pandas as pd
+if TYPE_CHECKING:
+    import pandas as pd
 
-from project.agent.agent_arms import AGENT_ARMS
-from project.agent.agent import agent_answer
+from project.pipeline.agent.agent_arms import AGENT_ARMS
+from project.pipeline.agent.agent import agent_answer
 from project.config import GOLD_SET_PATH, DAY1_DOC_IDS
 from project.pipeline.answer import answer as baseline_answer
 from project.pipeline.eval import load_dataset
@@ -119,6 +119,8 @@ class EvaluationReport:
 
     def to_dataframe(self) -> pd.DataFrame:
         """Convert results to pandas DataFrame for analysis."""
+        import pandas as pd
+
         return pd.DataFrame(
             [
                 {
@@ -288,7 +290,7 @@ def print_report(report: EvaluationReport):
 
 
 def compare_arms_on_question(
-    question: str, arms: list[str] | None = None, role: str = "employee"
+    question: str, arms: list[str] | None = None, role: str = "Employee"
 ) -> pd.DataFrame:
     """Compare multiple arms on a single question (for quick testing).
 
@@ -300,6 +302,8 @@ def compare_arms_on_question(
     Returns:
         DataFrame with one row per arm showing results
     """
+    import pandas as pd
+
     if arms is None:
         arms = list(AGENT_ARMS.keys())
 
