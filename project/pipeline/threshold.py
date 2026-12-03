@@ -9,11 +9,16 @@ It calls retrieve(), not answer(), so picking the threshold never calls the LLM 
 doesn't depend on the current THRESHOLD. Only the tuning half is read; the test half
 stays unseen until the scored run.
 
-Run:  python -m project.pipeline.threshold
+The same rule picks the reranker's cutoff for PIPELINE = "hybrid_rerank"
+(RERANK_THRESHOLD, with RERANK_MARGIN), on the reranker's own scale, into its own file.
+
+Run:  python -m project.pipeline.threshold                            # THRESHOLD
+      python -m project.pipeline.threshold --pipeline hybrid_rerank   # RERANK_THRESHOLD
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -21,6 +26,7 @@ from typing import Any
 
 
 THRESHOLD_PATH = Path(__file__).resolve().parents[1] / "eval" / "stage1_threshold.json"
+RERANK_THRESHOLD_PATH = THRESHOLD_PATH.with_name("stage1_rerank_threshold.json")
 
 
 def pick_threshold(scores: Sequence[Mapping[str, Any]], margin: float) -> dict[str, Any]:
@@ -77,21 +83,46 @@ def tuning_scores() -> list[dict[str, Any]]:
 
 
 def main() -> None:
-    """Score the tuning half, pick the threshold and save both."""
-    from project.config import DOC_IDS, THRESHOLD_MARGIN, TOP_K  # noqa: PLC0415
+    """Score the tuning half with the chosen pipeline, pick its cutoff and save both."""
+    from project import config  # noqa: PLC0415
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--pipeline", choices=config.PIPELINES, default=config.PIPELINE)
+    args = parser.parse_args()
+    config.PIPELINE = args.pipeline
+    hybrid = args.pipeline == "hybrid_rerank"
 
     scores = tuning_scores()
-    pick = pick_threshold(scores, THRESHOLD_MARGIN)
+    pick = pick_threshold(scores, config.RERANK_MARGIN if hybrid else config.THRESHOLD_MARGIN)
+    answerable = [s for s in scores if s["gold_in_top_k"] is not None]
     record = {
         "half": "tune",
-        "doc_ids": "stage1" if DOC_IDS is None else DOC_IDS,
-        "top_k": TOP_K,
+        "pipeline": args.pipeline,
+        "doc_ids": "stage1" if config.DOC_IDS is None else config.DOC_IDS,
+        "top_k": config.TOP_K,
+        **(
+            {
+                "rerank_model": config.RERANK_MODEL,
+                "rerank_candidates": config.RERANK_CANDIDATES,
+                "fusion": {
+                    "rrf_k": config.RRF_K,
+                    "dense_weight": config.DENSE_WEIGHT,
+                    "bm25_weight": config.BM25_WEIGHT,
+                    "depth": config.FUSION_DEPTH,
+                },
+            }
+            if hybrid
+            else {}
+        ),
+        "gold_in_top_k": f"{sum(bool(s['gold_in_top_k']) for s in answerable)}/{len(answerable)}",
         **pick,
         "rows": scores,
     }
-    THRESHOLD_PATH.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(pick, indent=2))
-    print(f"-> {THRESHOLD_PATH}; copy the threshold into THRESHOLD in project/config.py")
+    path = RERANK_THRESHOLD_PATH if hybrid else THRESHOLD_PATH
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({k: v for k, v in record.items() if k != "rows"}, indent=2))
+    setting = "RERANK_THRESHOLD" if hybrid else "THRESHOLD"
+    print(f"-> {path}; copy the threshold into {setting} in project/config.py")
 
 
 if __name__ == "__main__":
