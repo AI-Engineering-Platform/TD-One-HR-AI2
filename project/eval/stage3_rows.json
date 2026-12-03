@@ -1,0 +1,49 @@
+{
+  "dataset_sha256": "59610a3b47efd011c4e7590bc85770d1092c1f5abda351d5e39da82a4d42d758",
+  "rule": "kind in temporal/comparison/causal_chain/bridge; gold evidence English Current",
+  "counts": {
+    "bridge": 1,
+    "causal_chain": 2,
+    "comparison": 4,
+    "temporal": 4
+  },
+  "rows": [
+    "hr-001",
+    "hr-002",
+    "hr-003",
+    "hr-006",
+    "hr-007",
+    "hr-010",
+    "hr-012",
+    "hr-015",
+    "hr-017",
+    "hr-019",
+    "hr-046"
+  ],
+  "moved_to_stage2": {
+    "reason": "a gold document is superseded or draft; Stage 2 adds those with a document-status filter",
+    "rows": [
+      {
+        "query_id": "hr-014",
+        "kind": "temporal",
+        "outside": {
+          "HR-ARC-006_parental-and-family-leave-policy-v5-0.md": "Superseded"
+        }
+      },
+      {
+        "query_id": "hr-047",
+        "kind": "temporal",
+        "outside": {
+          "HR-DRAFT-002_proposed-change-to-vacation-carryover.md": "Draft"
+        }
+      },
+      {
+        "query_id": "hr-048",
+        "kind": "temporal",
+        "outside": {
+          "HR-DRAFT-001_proposed-compressed-four-day-work-week-pilot.md": "Draft"
+        }
+      }
+    ]
+  }
+}
