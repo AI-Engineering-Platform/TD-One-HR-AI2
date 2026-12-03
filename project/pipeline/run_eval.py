@@ -2,6 +2,8 @@
 
     python -m project.pipeline.run_eval                     # Stage 1 test half, graded
     python -m project.pipeline.run_eval --rows day1         # the 15 Day 1 rows
+    python -m project.pipeline.run_eval --rows stage3       # the 11 Stage 3 rows
+    python -m project.pipeline.run_eval --rows day3         # Stage 3 + Stage 1 test half (43)
     python -m project.pipeline.run_eval --no-judge          # skip the grader
     python -m project.pipeline.run_eval --pipeline hybrid_rerank   # hybrid + reranker
 
@@ -59,6 +61,30 @@ def select_split_rows(rows: Sequence[Mapping[str, Any]], query_ids: Sequence[str
     return [by_id[query_id] for query_id in query_ids]
 
 
+ROW_SETS = ("stage1-test", "stage3", "day3", "day1")
+
+
+def split_query_ids(name: str, stage1_test: Sequence[str], stage3: Sequence[str]) -> list[str]:
+    """Return the query IDs of a saved row set, Stage 3 rows first in ``day3``.
+
+    ``day3`` is what Day 3 compares versions on: the Stage 3 rows show whether a
+    technique helps the questions it targets, and the Stage 1 test half shows whether
+    it costs answers, abstentions or leaks on the rest.
+    """
+    if name == "stage1-test":
+        ids = list(stage1_test)
+    elif name == "stage3":
+        ids = list(stage3)
+    elif name == "day3":
+        ids = [*stage3, *stage1_test]
+    else:
+        raise ValueError(f"not a saved row set: {name!r}")
+    duplicates = sorted({q for q in ids if ids.count(q) > 1})
+    if duplicates:
+        raise ValueError(f"row set {name!r} repeats rows: {duplicates}")
+    return ids
+
+
 def judge_cost_usd(records: Sequence[Mapping[str, Any]], model: str) -> float | None:
     """Estimate the grader's dollars from the tokens each record reports."""
     from aieng.advanced_rag.spend import estimate_tokens  # noqa: PLC0415
@@ -95,9 +121,10 @@ def main() -> None:
     from project.pipeline.index import get_index, load_register  # noqa: PLC0415
     from project.pipeline.search import score_cutoff  # noqa: PLC0415
     from project.pipeline.stage1 import load_split  # noqa: PLC0415
+    from project.pipeline.stage3 import load_stage3_ids  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--rows", choices=["stage1-test", "day1"], default="stage1-test")
+    parser.add_argument("--rows", choices=ROW_SETS, default="stage1-test")
     parser.add_argument("--no-judge", action="store_true", help="skip the paid grader")
     parser.add_argument("--pipeline", choices=PIPELINES, default=config.PIPELINE)
     args = parser.parse_args()
@@ -111,7 +138,11 @@ def main() -> None:
     max_tool_calls = 0
     dataset = load_dataset(GOLD_SET_PATH)
     day1 = args.rows == "day1"
-    rows = select_day1_rows(dataset) if day1 else select_split_rows(dataset, load_split()["test"])
+    if day1:
+        rows = select_day1_rows(dataset)
+    else:
+        stage3_ids = load_stage3_ids() if args.rows in ("stage3", "day3") else []
+        rows = select_split_rows(dataset, split_query_ids(args.rows, load_split()["test"], stage3_ids))
     index = get_index()
     register = load_register()
 

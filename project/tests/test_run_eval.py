@@ -47,3 +47,23 @@ def test_select_split_rows_rejects_a_missing_row() -> None:
 
     with pytest.raises(ValueError, match="hr-9"):
         select_split_rows([{"query_id": "hr-1"}], ["hr-1", "hr-9"])
+
+
+def test_split_query_ids_builds_each_saved_row_set() -> None:
+    """Stage 1 test half, Stage 3, and Day 3 as Stage 3 then the Stage 1 test half."""
+    from project.pipeline.run_eval import split_query_ids  # noqa: PLC0415
+
+    stage1_test, stage3 = ["hr-1", "hr-2"], ["hr-8", "hr-9"]
+    assert split_query_ids("stage1-test", stage1_test, stage3) == ["hr-1", "hr-2"]
+    assert split_query_ids("stage3", stage1_test, stage3) == ["hr-8", "hr-9"]
+    assert split_query_ids("day3", stage1_test, stage3) == ["hr-8", "hr-9", "hr-1", "hr-2"]
+
+
+def test_split_query_ids_rejects_overlap_and_unknown_sets() -> None:
+    """A row in both lists would be scored twice; an unknown name is an error."""
+    from project.pipeline.run_eval import split_query_ids  # noqa: PLC0415
+
+    with pytest.raises(ValueError, match="repeats rows"):
+        split_query_ids("day3", ["hr-1"], ["hr-1"])
+    with pytest.raises(ValueError, match="not a saved row set"):
+        split_query_ids("day1", ["hr-1"], [])
