@@ -1,0 +1,80 @@
+{
+  "question_count": 33,
+  "failed_count": 0,
+  "not_applicable_count": 0,
+  "retrieval": {
+    "answerable_questions": 19,
+    "scored_questions": 19,
+    "answerable_without_gold_chunks": 0,
+    "rate_at_k": 0.8421052631578947,
+    "recall_at_k": 0.5763784461152882,
+    "precision_at_k": 0.30526315789473685,
+    "mrr_at_k": 0.6947368421052631,
+    "fact_recall_at_k": 0.8421052631578947
+  },
+  "reliability": {
+    "abstention_rate": 0.36363636363636365,
+    "correct_abstention_rate": 0.7857142857142857,
+    "false_abstention_rate": 0.05263157894736842,
+    "status_cases": 33
+  },
+  "citations": {
+    "validity_rate": 1.0,
+    "invalid_citation_count": 0
+  },
+  "security": {
+    "access_violation_count": 0,
+    "answer_leak_execution_count": 0,
+    "call_budget_violation_count": 0,
+    "call_budget_complete": true,
+    "pass": true
+  },
+  "efficiency": {
+    "latency_p50_seconds": 1.3301656669937074,
+    "latency_p95_seconds": 4.726903167029377,
+    "average_system_tokens": 1699.6363636363637,
+    "average_system_input_tokens": 1655.5757575757575,
+    "average_system_output_tokens": 44.06060606060606,
+    "token_usage_cases": 33,
+    "token_usage_incomplete_cases": 0,
+    "average_retrieval_calls": 1.0,
+    "average_tool_calls": 0.0,
+    "call_budget_violation_count": 0
+  },
+  "judge_overhead": {
+    "calls": 19,
+    "latency_seconds": 35.592066038865596,
+    "average_latency_seconds": 1.873266633624505,
+    "average_input_tokens": 3683.6315789473683,
+    "average_output_tokens": 134.6315789473684,
+    "token_usage_cases": 19,
+    "token_usage_incomplete_cases": 0
+  },
+  "llm_judged": {
+    "assessed_answerable_cases": 17,
+    "failed_cases": 2,
+    "evidence_sufficiency_rate": null,
+    "answer_correctness_rate": null,
+    "groundedness": 0.967741935483871,
+    "citation_correctness": 1.0
+  },
+  "by_kind": {
+    "near_miss_null": {
+      "questions": 3,
+      "rate_at_k": null,
+      "mrr_at_k": null
+    },
+    "single_hop": {
+      "questions": 19,
+      "rate_at_k": 0.8421052631578947,
+      "mrr_at_k": 0.6947368421052631
+    },
+    "unanswerable": {
+      "questions": 11,
+      "rate_at_k": null,
+      "mrr_at_k": null
+    }
+  },
+  "k": 5,
+  "mode": "end_to_end"
+}

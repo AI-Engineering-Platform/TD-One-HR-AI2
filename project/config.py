@@ -93,7 +93,7 @@ TOP_K = 5
 # Below this top-1 score, answer() says "I don't know" without calling the LLM.
 # Stage 1: picked on the 33 tuning rows by project/pipeline/threshold.py (evidence in
 # project/eval/stage1_threshold.json): the lowest top-1 score among rows that should be
-# answered and whose gold document is in the top 5 (hr-024, 0.686), minus the margin.
+# answered and whose gold evidence chunk is in the top 5 (hr-024, 0.686), minus the margin.
 # It catches 7 of the 14 "I don't know" rows and refuses hr-025, a retrieval miss.
 # Day 1 had the same value by coincidence (0.686 - 0.01 on the 15 Day 1 rows).
 THRESHOLD = 0.676
