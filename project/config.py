@@ -99,6 +99,35 @@ TOP_K = 5
 THRESHOLD = 0.676
 THRESHOLD_MARGIN = 0.01  # keeps answerable rows a little above the line
 
+# --- Hybrid search + reranker (PIPELINE = "hybrid_rerank") ---------------------------
+# Day 2. The role filter still runs first; then dense search and BM25 keyword search
+# each rank the role's chunks, the two lists are merged by weighted reciprocal rank
+# fusion (RRF), and a cross-encoder rescores the best merged candidates. Formula and
+# reasons in project/docs/3day_scope.md. The baseline settings above are unchanged.
+PIPELINES = ("baseline", "hybrid_rerank")
+RRF_K = 60  # the standard RRF constant: score = weight / (RRF_K + rank)
+# BM25 applies IDF once (search.bm25_query). Weight sweep on the tuning half
+# (python -m project.pipeline.fusion_sweep, project/eval/stage1_fusion_sweep.json):
+# every setting from dense 0.2 to 0.8, 20 or 40 candidates, gives the same result, so
+# these stay.
+DENSE_WEIGHT = 0.2
+BM25_WEIGHT = 0.8
+FUSION_DEPTH = 50  # each search hands its top 50 to the merge
+# Picked on the tuning half:
+# python -m project.pipeline.threshold --pipeline hybrid_rerank
+# Both rerankers put the gold evidence in the top 5 for all 19 answerable tuning rows.
+# MiniLM (cross-encoder/ms-marco-MiniLM-L-6-v2, 0.4 s) gave no working cutoff: it scores
+# hr-025 ("PTO") below every "I don't know" row, so its cutoff catches 0 of 14
+# (project/eval/stage1_rerank_threshold_minilm.json). bge-reranker-base catches 4 of 14
+# and refuses no answerable row (project/eval/stage1_rerank_threshold.json), at about
+# 2.5 s per question on CPU. The dense threshold catches 7 of 14 on the same rows.
+RERANK_MODEL = "BAAI/bge-reranker-base"
+RERANK_CANDIDATES = 20  # merged candidates the cross-encoder rescores
+# The reranker's "I don't know" cutoff, on its own 0-to-1 scale. Same rule as THRESHOLD
+# on the tuning half: set by hr-025 (0.104) minus the margin.
+RERANK_THRESHOLD = 0.094
+RERANK_MARGIN = 0.01
+
 # --- LLM ---------------------------------------------------------------------------
 # False: a fake LLM that cites the top chunk (checks retrieval and the threshold only).
 # True: the real model through call_real_llm(). The key lives in .env, never here.

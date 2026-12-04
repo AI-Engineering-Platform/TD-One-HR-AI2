@@ -107,3 +107,16 @@ def test_one_valid_one_made_up_citation_keeps_the_answer(run):
 def test_bad_or_empty_reply_says_idk(run, raw):
     out = run(THRESHOLD + 0.05, raw)
     assert (out["status"], out["answer"], out["llm_called"], out["citations"]) == ("idk", IDK_ANSWER, True, [])
+
+
+def test_hybrid_uses_the_reranker_cutoff(run, monkeypatch):
+    # Under hybrid_rerank the top score is the reranker's, so RERANK_THRESHOLD applies.
+    from project import config  # noqa: PLC0415
+
+    monkeypatch.setattr(config, "PIPELINE", "hybrid_rerank")
+    below = run(config.RERANK_THRESHOLD - 0.01, reply=None)
+    assert below["status"] == "idk" and not below["llm_called"]
+    # A reranker score below THRESHOLD but above its own cutoff reaches the LLM.
+    assert config.RERANK_THRESHOLD < 0.5 < THRESHOLD
+    above = run(0.5, reply([1]))
+    assert above["llm_called"] and above["status"] == "answered"

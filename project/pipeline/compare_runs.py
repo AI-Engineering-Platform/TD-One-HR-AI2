@@ -1,0 +1,183 @@
+"""Compare two saved eval runs, overall, by question type and row by row.
+
+It reads only the run folders (per_question.csv, summary.json, setup.json), never the
+pipeline, so it works for any two runs on the same rows. A row counts as answered
+correctly when the grader gives answer_correctness 1.0 (0.5 is "partial"). A refusal
+counts as "by cutoff" when the top score is under the run's cutoff (no LLM call).
+
+Run:  python -m project.pipeline.compare_runs RUN_A RUN_B      # prints Markdown
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+
+TYPES = ("answerable", "allowed", "blocked", "null")
+
+
+def load_run(run_dir: Path) -> dict[str, Any]:
+    """Read one run folder."""
+    with (run_dir / "per_question.csv").open(encoding="utf-8-sig") as handle:
+        rows = list(csv.DictReader(handle))
+    return {
+        "name": run_dir.name,
+        "rows": rows,
+        "summary": json.loads((run_dir / "summary.json").read_text(encoding="utf-8")),
+        "setup": json.loads((run_dir / "setup.json").read_text(encoding="utf-8")),
+    }
+
+
+def outcome(row: Mapping[str, str], cutoff: float | None) -> str:
+    """Name what happened to one row, in the words of the comparison table.
+
+    cutoff is None for a run made with --no-threshold: every refusal is the LLM's.
+    """
+    expected, actual = row["expected_status"], row["actual_status"]
+    if row.get("error"):
+        return "error"
+    if expected == "ANSWER":
+        if actual != "ANSWER":
+            by_cutoff = cutoff is not None and float(row["top_score"] or 0) < cutoff
+            return "refused (cutoff)" if by_cutoff else "refused (LLM)"
+        judge = json.loads(row["judge"]) if row.get("judge") else {}
+        score = judge.get("answer_correctness")
+        return {1.0: "correct", 0.5: "partial"}.get(score, "wrong")
+    if actual == "ANSWER":
+        return "answered (should decline)"
+    by_cutoff = cutoff is not None and float(row["top_score"] or 0) < cutoff
+    return "declined (cutoff)" if by_cutoff else "declined (LLM)"
+
+
+def hit(row: Mapping[str, str]) -> bool | None:
+    """Return whether gold evidence was in the top k (None if no gold to find).
+
+    The eval's rate_at_k counts a hit when a retrieved chunk overlaps a gold quote's
+    offsets, so this is the gold evidence chunk, not just a chunk of the gold document.
+    """
+    scores = json.loads(row["retrieval_scores"]) if row.get("retrieval_scores") else {}
+    rate = scores.get("rate_at_k")
+    return None if rate is None else rate > 0
+
+
+def leaks(row: Mapping[str, str]) -> int:
+    """Count the context and answer leaks of one row."""
+    return len(json.loads(row["context_leaks"] or "[]")) + len(json.loads(row["answer_leaks"] or "[]"))
+
+
+def tally(rows: Sequence[Mapping[str, str]], cutoff: float) -> dict[str, Any]:
+    """Count outcomes, hits and leaks over some rows."""
+    outcomes = [outcome(r, cutoff) for r in rows]
+    hits = [h for h in (hit(r) for r in rows) if h is not None]
+    answerable = sum(r["expected_status"] == "ANSWER" for r in rows)
+    return {
+        "rows": len(rows),
+        "answerable": answerable,
+        "correct": outcomes.count("correct"),
+        "partial": outcomes.count("partial"),
+        "declined": sum(o.startswith("declined") for o in outcomes),
+        "declined_by_cutoff": outcomes.count("declined (cutoff)"),
+        "abstain": len(rows) - answerable,
+        "hits": sum(hits),
+        "hit_rows": len(hits),
+        "leaks": sum(leaks(r) for r in rows),
+    }
+
+
+def _cell(t: Mapping[str, Any], key: str) -> str:
+    if key == "correct":
+        partial = f" (+{t['partial']} partial)" if t["partial"] else ""
+        return f"{t['correct']}/{t['answerable']}{partial}" if t["answerable"] else "–"
+    if key == "declined":
+        cut = f" ({t['declined_by_cutoff']} by cutoff)" if t["declined"] else ""
+        return f"{t['declined']}/{t['abstain']}{cut}" if t["abstain"] else "–"
+    if key == "hits":
+        return f"{t['hits']}/{t['hit_rows']}" if t["hit_rows"] else "–"
+    return str(t[key])
+
+
+def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, str]) -> str:
+    """Return the comparison as Markdown tables."""
+    ids_a = [r["query_id"] for r in a["rows"]]
+    ids_b = [r["query_id"] for r in b["rows"]]
+    if sorted(ids_a) != sorted(ids_b):
+        raise ValueError("the two runs are on different rows")
+    if a["setup"].get("judge_model") != b["setup"].get("judge_model"):
+        raise ValueError("the two runs used different graders, so they can't be compared")
+    cut_a, cut_b = a["setup"]["threshold"], b["setup"]["threshold"]
+    label_a, label_b = a["setup"]["pipeline"], b["setup"]["pipeline"]
+    lines = [
+        f"A = `{a['name']}` ({label_a}, cutoff {cut_a})",
+        f"B = `{b['name']}` ({label_b}, cutoff {cut_b})",
+        f"Grader: {a['setup'].get('judge_model')} in both.",
+        "",
+        f"| | {label_a} | {label_b} |",
+        "|---|---|---|",
+    ]
+    ta, tb = tally(a["rows"], cut_a), tally(b["rows"], cut_b)
+    ea, eb = a["summary"]["efficiency"], b["summary"]["efficiency"]
+    for key, name in (
+        ("correct", "Answered correctly"),
+        ("declined", "No-answer rows declined"),
+        ("hits", "Gold evidence in top 5"),
+        ("leaks", "Leaks (context + answer)"),
+    ):
+        lines.append(f"| {name} | {_cell(ta, key)} | {_cell(tb, key)} |")
+    for key, name in (("latency_p50_seconds", "Latency p50"), ("latency_p95_seconds", "Latency p95")):
+        lines.append(f"| {name} | {ea[key]:.1f} s | {eb[key]:.1f} s |")
+    cost_a, cost_b = a["setup"].get("judge_cost_usd_estimate"), b["setup"].get("judge_cost_usd_estimate")
+    if cost_a is not None and cost_b is not None:
+        lines.append(f"| Grader cost | ${cost_a:.2f} | ${cost_b:.2f} |")
+
+    lines += [
+        "",
+        "By question type (answered correctly / declined):",
+        "",
+        f"| Type | Rows | Correct, {label_a} | Correct, {label_b} | Declined, {label_a} | Declined, {label_b} |",
+        "|---|---|---|---|---|---|",
+    ]
+    for kind in TYPES:
+        ra = [r for r in a["rows"] if type_of[r["query_id"]] == kind]
+        rb = [r for r in b["rows"] if type_of[r["query_id"]] == kind]
+        if not ra:
+            continue
+        xa, xb = tally(ra, cut_a), tally(rb, cut_b)
+        cells = [_cell(x, key) for key in ("correct", "declined") for x in (xa, xb)]
+        lines.append(f"| {kind} | {len(ra)} | " + " | ".join(cells) + " |")
+
+    by_b = {r["query_id"]: r for r in b["rows"]}
+    changed = []
+    for row in sorted(a["rows"], key=lambda r: r["query_id"]):
+        oa, ob = outcome(row, cut_a), outcome(by_b[row["query_id"]], cut_b)
+        if oa != ob:
+            changed.append(f"| {row['query_id']} | {type_of[row['query_id']]} | {oa} | {ob} |")
+    lines += ["", "Rows whose outcome changed:", ""]
+    if changed:
+        lines += [f"| Row | Type | {label_a} | {label_b} |", "|---|---|---|---|", *changed]
+    else:
+        lines.append("None.")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    """Print the comparison of two run folders."""
+    from project.config import GOLD_SET_PATH, RUNS_DIR  # noqa: PLC0415
+    from project.pipeline.eval import load_dataset  # noqa: PLC0415
+    from project.pipeline.stage1 import stratum  # noqa: PLC0415
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("run_a", help="run folder, or its name under project/eval/runs")
+    parser.add_argument("run_b")
+    args = parser.parse_args()
+    runs = [load_run(Path(r) if Path(r).is_dir() else RUNS_DIR / r) for r in (args.run_a, args.run_b)]
+    type_of = {row["query_id"]: stratum(row) for row in load_dataset(GOLD_SET_PATH)}
+    print(compare(*runs, type_of))
+
+
+if __name__ == "__main__":
+    main()
