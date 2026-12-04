@@ -1,5 +1,7 @@
 # Hybrid search + reranker vs the Stage 1 baseline
 
+> **Superseded** by [`2026-12-04_205900_hybrid_rerank_37b094e8`](../2026-12-04_205900_hybrid_rerank_37b094e8/comparison.md). This run's BM25 weighted each word by IDF squared, and its "Gold document in top 5" row counts gold evidence chunks (mislabelled). Kept as the record of what was run.
+
 Stage 1 test half (32 rows: 18 answerable, 14 no-answer), real LLM (Qwen3_6-35B-A3B), same grader in both runs. Made with `python -m project.pipeline.compare_runs 2026-12-02_171012_baseline_8120ae71 2026-12-02_180752_hybrid_rerank_31a49868`.
 
 Hybrid settings: dense + BM25 (BM25 fitted per role on that role's chunks), each top 50, weighted RRF 0.2 / 0.8 (k = 60), top 20 rescored by `BAAI/bge-reranker-base`, top 5 returned. Reranker cutoff 0.094, picked on the tuning half by the same rule as the dense threshold (evidence in `project/eval/stage1_rerank_threshold.json`). MiniLM-L6 was tried first on the tuning half and dropped: it gave no working cutoff (0 of 14 no-answer rows caught; `project/eval/stage1_rerank_threshold_minilm.json`).
