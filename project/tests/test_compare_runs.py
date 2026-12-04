@@ -29,3 +29,8 @@ def _row(expected, actual, top_score=0.9, correctness=None):
 )
 def test_outcome_names(row, named):
     assert outcome(row, cutoff=0.676) == named
+
+
+def test_a_run_without_threshold_names_every_refusal_the_llms() -> None:
+    assert outcome(_row("ANSWER", "ABSTAIN", top_score=0.5), cutoff=None) == "refused (LLM)"
+    assert outcome(_row("ABSTAIN", "ABSTAIN", top_score=0.5), cutoff=None) == "declined (LLM)"
