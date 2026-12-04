@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 
 import numpy as np
@@ -44,6 +48,7 @@ def indexed_corpus(monkeypatch):
     monkeypatch.setattr(baseline_search, "get_index", lambda: index)
     monkeypatch.setattr(agent_module, "USE_REAL_LLM", False)
     monkeypatch.setattr(baseline_module, "USE_REAL_LLM", False)
+    monkeypatch.setattr(baseline_module, "PIPELINE", "baseline")
     return index, register
 
 
@@ -140,7 +145,7 @@ def test_every_tool_call_is_audited_even_if_not_in_final_results(indexed_corpus,
             {"type": "retrieval", "evidence_ids": ["public.md::0001"]},
         ],
     })
-    records, summary = agent_evaluator._run_arm("dense-iterative", rows, index.chunks, register)
+    records, summary = agent_evaluator._run_arm("dense", rows, index.chunks, register)
     assert records[0]["access_violation"] is True
     assert summary["security"]["pass"] is False
 
@@ -162,100 +167,228 @@ def test_saved_arm_run_uses_standard_artifacts(indexed_corpus, monkeypatch, tmp_
     assert '"rate_at_k"' in (run_dir / "summary.json").read_text(encoding="utf-8")
 
 
-def test_iterative_retries_nonempty_insufficient_evidence(indexed_corpus, monkeypatch):
+def test_real_agent_uses_model_selected_queries_and_tracks_all_hits(indexed_corpus, monkeypatch):
     index, _ = indexed_corpus
-    queries = []
 
     def search(self, query):
-        queries.append(query)
-        chunk = index.chunks[0 if len(queries) == 1 else 1]
-        return SearchResult(query, "dense", [{**chunk, "score": 0.9}], 1, "dense")
+        chunk = index.chunks[0 if query == "first query" else 1]
+        score = 0.8 if query == "first query" else 0.9
+        return SearchResult(query, "dense", [{**chunk, "score": score}], 1, "dense")
 
-    replies = iter([
-        '{"answer": "", "citations": [], "not_stated": true}',
-        '{"answer": "found", "citations": [1], "not_stated": false}',
-    ])
+    def run(question, session):
+        session.dense_search("first query")
+        session.dense_search("reworded query")
+        return SimpleNamespace(
+            final_text='{"answer":"found","citations":[2],"not_stated":false}',
+            text="", model_calls=3,
+        )
+
     monkeypatch.setattr(agent_tools.DenseSearchTool, "search", search)
     monkeypatch.setattr(agent_module, "USE_REAL_LLM", True)
-    monkeypatch.setattr(agent_module, "call_real_llm", lambda prompt: next(replies))
+    monkeypatch.setattr(agent_module, "_run_agent_loop", run)
+    result = agent_answer("question", "Employee", "dense")
 
-    result = agent_answer("What is the gold policy?", "Employee", "dense-iterative")
-
-    assert len(queries) == 2
-    assert queries[0] != queries[1]
-    assert result["status"] == "answered"
+    assert [event["query"] for event in result["trace"]] == ["first query", "reworded query"]
+    assert result["retrieved_ids"] == ["public.md::0000", "public.md::0001"]
+    assert result["top_score"] == 0.9
     assert result["citations"] == ["public.md::0001"]
-    assert result["retrieved_ids"] == ["public.md::0001", "public.md::0000"]
-    assert len(result["trace"]) == 2
+    assert result["model_calls"] == 3
 
 
-def test_hybrid_falls_back_on_low_dense_score_and_checks_access(indexed_corpus, monkeypatch):
+def test_agent_tools_scope_and_open_enforce_access(indexed_corpus):
+    session = agent_tools.AgentToolSession("Employee", "dense-grep-open", max_tool_calls=3)
+    assert session.dense_search("public")["matches"]
+    assert session.grep_search("secret")["matches"] == []
+    assert session.open_chunk(99)["error"]
+    assert "secret.md::0000" not in session.sources
+    assert session.dense_search("public")["error"]
+    assert session.calls == 3
+
+
+def test_grep_and_open_recheck_employee_manager_hr_access(indexed_corpus):
     index, _ = indexed_corpus
+    index.chunks.append({
+        "chunk_id": "manager.md::0000", "doc_id": "manager.md", "audience": "Manager",
+        "start": 0, "end": 10, "text": "secret manager",
+    })
+    for role, expected in [
+        ("Employee", set()),
+        ("Manager", {"manager.md::0000"}),
+        ("HR", {"manager.md::0000", "secret.md::0000"}),
+    ]:
+        session = agent_tools.AgentToolSession(role, "grep-open", max_tool_calls=3)
+        matches = session.grep_search("secret")["matches"]
+        assert {hit["chunk_id"] for hit in matches} == expected
+        for hit in matches:
+            assert session.open_chunk(hit["source"])["chunk_id"] in expected
+
+    session = agent_tools.AgentToolSession("Employee", "grep-open", max_tool_calls=1)
+    session.sources["secret.md::0000"] = 1
+    with pytest.raises(ValueError, match="no longer available"):
+        session.open_chunk(1)
+
+
+def test_agent_dense_threshold_and_grep_open_guards(indexed_corpus, monkeypatch):
+    index, _ = indexed_corpus
+    session = agent_tools.AgentToolSession("Employee", "grep-open", max_tool_calls=3)
+    matches = session.grep_search("gold")["matches"]
+    assert matches[0]["chunk_id"] == "public.md::0001"
+    assert session.open_chunk(matches[0]["source"])["text"] == "gold chunk"
+    assert "already been opened" in session.open_chunk(matches[0]["source"])["note"]
+
     monkeypatch.setattr(agent_tools.DenseSearchTool, "search", lambda self, query: SearchResult(
         query, "dense", [{**index.chunks[0], "score": 0.1}], 1, "dense"
     ))
-
-    result = agent_answer("secret", "Employee", "hybrid")
-
-    assert [event["tool"] for event in result["trace"]] == ["dense", "grep"]
-    assert result["trace"][1]["evidence_ids"] == []
-    assert result["status"] == "idk"
-    assert result["llm_called"] is False
-    assert "secret.md::0000" not in result["retrieved_ids"]
+    dense = agent_tools.AgentToolSession("Employee", "dense", max_tool_calls=1)
+    assert dense.dense_search("weak")["matches"] == []
+    assert dense.sources == {}
+    assert dense.trace[0]["evidence_ids"] == ["public.md::0000"]
 
 
-def test_hybrid_retries_nonempty_dense_using_authorized_grep(indexed_corpus, monkeypatch):
-    index, _ = indexed_corpus
-    monkeypatch.setattr(agent_tools.DenseSearchTool, "search", lambda self, query: SearchResult(
-        query, "dense", [{**index.chunks[0], "score": 0.9}], 1, "dense"
-    ))
-    replies = iter([
-        '{"answer": "", "citations": [], "not_stated": true}',
-        '{"answer": "found", "citations": [1], "not_stated": false}',
-    ])
+def test_agent_rejects_answer_citing_unopened_preview(indexed_corpus, monkeypatch):
+    def run(question, session):
+        session.grep_search("gold")
+        return SimpleNamespace(
+            final_text='{"answer":"found","citations":[1],"not_stated":false}',
+            text="", model_calls=2,
+        )
+
     monkeypatch.setattr(agent_module, "USE_REAL_LLM", True)
-    monkeypatch.setattr(agent_module, "call_real_llm", lambda prompt: next(replies))
-
-    result = agent_answer("secret", "HR", "hybrid")
-
-    assert [event["tool"] for event in result["trace"]] == ["dense", "grep"]
-    assert result["trace"][1]["evidence_ids"] == ["secret.md::0000"]
-    assert result["citations"] == ["secret.md::0000"]
-    assert result["status"] == "answered"
+    monkeypatch.setattr(agent_module, "_run_agent_loop", run)
+    assert agent_answer("gold", "Employee", "grep-open")["status"] == "idk"
 
 
-def test_hybrid_grep_fallback_does_not_use_dense_threshold(indexed_corpus, monkeypatch):
-    index, _ = indexed_corpus
-    monkeypatch.setattr(agent_module, "THRESHOLD", 1.5)
-    monkeypatch.setattr(agent_tools.DenseSearchTool, "search", lambda self, query: SearchResult(
-        query, "dense", [{**index.chunks[0], "score": 0.1}], 1, "dense"
-    ))
-
-    result = agent_answer("gold", "Employee", "hybrid")
-
-    assert [event["tool"] for event in result["trace"]] == ["dense", "grep"]
-    assert result["status"] == "answered"
-    assert result["citations"] == ["public.md::0001"]
+def test_answer_dispatches_agent_with_configured_role_and_arm(monkeypatch):
+    monkeypatch.setattr(baseline_module, "PIPELINE", "agentic")
+    monkeypatch.setattr(baseline_module, "AGENT_ARM", "dense-grep-open")
+    monkeypatch.setattr(agent_module, "agent_answer", lambda question, role, arm: {
+        "question": question, "role": role, "arm": arm,
+    })
+    assert baseline_module.answer("question", "HR") == {
+        "question": "question", "role": "HR", "arm": "dense-grep-open",
+    }
 
 
-def test_iterative_abstains_at_budget_and_keeps_context_bounded(indexed_corpus, monkeypatch):
-    index, _ = indexed_corpus
-    queries = []
+@pytest.mark.parametrize("arm,expected", [
+    ("dense", {"dense_search"}),
+    ("grep", {"grep_search"}),
+    ("grep-open", {"grep_search", "open_chunk"}),
+    ("dense-grep-open", {"dense_search", "grep_search", "open_chunk"}),
+])
+def test_real_agent_loop_receives_only_arm_tools_and_limits(indexed_corpus, monkeypatch, arm, expected):
+    class FakeLoop:
+        def __init__(self, tools, **options):
+            self.tools = {tool.__name__: tool for tool in tools}
+            assert set(self.tools) == expected
+            assert options["max_model_calls"] == 4
+            assert options["on_limit"] == "answer"
+            assert options["max_prompt_tokens"] == 60000
+            assert options["cache"] is False
+            assert bool(options["read_first"]) == ("open_chunk" in expected)
 
-    def search(self, query):
-        queries.append(query)
-        chunk = index.chunks[(len(queries) - 1) % 2]
-        return SearchResult(query, "grep", [{**chunk, "score": 1.0}], 1, "grep")
+        async def arun(self, question):
+            if "dense_search" in self.tools:
+                self.tools["dense_search"]("public")
+            if "grep_search" in self.tools:
+                matches = self.tools["grep_search"]("gold")["matches"]
+            else:
+                matches = [{"source": 1}]
+            if "open_chunk" in self.tools:
+                self.tools["open_chunk"](matches[0]["source"])
+            source = matches[0]["source"]
+            return SimpleNamespace(
+                final_text=json.dumps({"answer": "found", "citations": [source], "not_stated": False}),
+                text="", model_calls=4,
+            )
 
-    monkeypatch.setattr(agent_tools.GrepSearchTool, "search", search)
+    module = SimpleNamespace(AgentLoop=FakeLoop)
+    monkeypatch.setitem(sys.modules, "aieng.advanced_rag.agents.loop", module)
     monkeypatch.setattr(agent_module, "USE_REAL_LLM", True)
-    monkeypatch.setattr(agent_module, "call_real_llm", lambda prompt:
-                        '{"answer": "", "citations": [], "not_stated": true}')
+    result = agent_answer("gold", "Employee", arm)
+    assert result["status"] == "answered"
+    assert result["tool_calls"] <= 3
+    assert all(not chunk_id.startswith("secret") for chunk_id in result["retrieved_ids"])
 
-    result = agent_answer("vacation retirement benefits", "Employee", "grep-iterative")
 
-    assert len(queries) == 3
-    assert result["tool_calls"] == 3
-    assert result["status"] == "idk"
-    assert len(result["retrieved_ids"]) == len(set(result["retrieved_ids"])) <= 5
-    assert result["final_context_ids"]
+def test_tool_output_cap_and_broad_grep_guard(indexed_corpus, monkeypatch):
+    index, _ = indexed_corpus
+    index.chunks[0]["text"] = "a" * 30000
+    session = agent_tools.AgentToolSession("Employee", "grep-open", max_tool_calls=3)
+    monkeypatch.setattr(session.grep, "search", lambda pattern, **kwargs: SearchResult(
+        pattern, "grep", [], 201, "grep"
+    ))
+    assert "narrow" in session.grep_search("a")["note"]
+    session.sources["public.md::0000"] = 1
+    opened = session.open_chunk(1)
+    assert len(json.dumps(opened)) <= 16000
+    assert "truncated" in opened["note"].lower()
+
+
+def test_reference_loop_makes_model_selected_retry_without_network(indexed_corpus, monkeypatch):
+    pytest.importorskip("google.adk")
+    from aieng.advanced_rag.agents.loop import AgentLoop
+
+    requests = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            pass
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            requests.append(body)
+            count = sum(message.get("role") == "tool" for message in body["messages"])
+            if count < 2:
+                message = {
+                    "role": "assistant", "content": None,
+                    "tool_calls": [{
+                        "id": f"call_{count}", "type": "function",
+                        "function": {
+                            "name": "dense_search",
+                            "arguments": json.dumps({"query": "secret" if count == 0 else "public"}),
+                        },
+                    }],
+                }
+                finish = "tool_calls"
+            else:
+                message = {"role": "assistant", "content": json.dumps({
+                    "answer": "found", "citations": [1], "not_stated": False,
+                })}
+                finish = "stop"
+            payload = json.dumps({
+                "id": "test", "object": "chat.completion", "created": 1,
+                "model": body["model"],
+                "choices": [{"index": 0, "message": message, "finish_reason": finish}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+            }).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    original_init = AgentLoop.__init__
+
+    def init_local(self, tools, **kwargs):
+        kwargs["base_url"] = f"http://127.0.0.1:{server.server_address[1]}/v1"
+        kwargs["api_key"] = "test-key-not-real"
+        original_init(self, tools, **kwargs)
+
+    monkeypatch.setattr(AgentLoop, "__init__", init_local)
+    monkeypatch.setattr(agent_module, "USE_REAL_LLM", True)
+    try:
+        result = agent_answer("question", "Employee", "dense")
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+    assert [event["query"] for event in result["trace"]] == ["secret", "public"]
+    assert result["trace"][0]["evidence_ids"] == ["public.md::0001", "public.md::0000"]
+    assert result["retrieved_ids"][0] == "public.md::0001"
+    assert result["status"] == "answered"
+    assert result["model_calls"] == 3
+    assert all("secret.md::0000" not in json.dumps(request) for request in requests)

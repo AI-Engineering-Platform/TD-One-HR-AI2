@@ -43,6 +43,8 @@ def main() -> None:
     """Load the Day 1 inputs, evaluate the baseline, and save a run folder."""
     from project.config import (  # noqa: PLC0415
         CORPUS_DIR,
+        AGENT_ARM,
+        AGENT_MAX_TOOL_CALLS,
         EMBED_MODEL,
         GOLD_SET_PATH,
         LLM_MODEL,
@@ -63,7 +65,7 @@ def main() -> None:
     from project.pipeline.index import get_index, load_register  # noqa: PLC0415
 
     mode = "end_to_end"
-    max_tool_calls = 0
+    max_tool_calls = AGENT_MAX_TOOL_CALLS if PIPELINE == "agentic" else 0
     rows = select_day1_rows(load_dataset(GOLD_SET_PATH))
     index = get_index()
     register = load_register()
@@ -97,6 +99,8 @@ def main() -> None:
         "use_real_llm": USE_REAL_LLM,
         "threshold": THRESHOLD,
     }
+    if PIPELINE == "agentic":
+        setup["agent_arm"] = AGENT_ARM
     run_dir = save_run(records, summary, RUNS_DIR, setup=setup)
     print(f"Evaluation run saved to: {run_dir}")
 

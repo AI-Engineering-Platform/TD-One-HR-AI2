@@ -6,12 +6,16 @@ and integrates with the existing LLM and evaluation pipeline.
 
 from __future__ import annotations
 
+import asyncio
 import json
-from typing import Any, Literal
+from typing import Any
 
 from project.pipeline.agent.agent_arms import AGENT_ARMS, AgentExecutor
-from project.pipeline.agent.agent_tools import SearchResult
-from project.config import IDK_ANSWER, THRESHOLD, USE_REAL_LLM
+from project.pipeline.agent.agent_tools import AgentToolSession, SearchResult
+from project.config import (
+    AGENT_MAX_MODEL_CALLS, AGENT_TIMEOUT_SECONDS, IDK_ANSWER, LLM_MAX_TOKENS,
+    LLM_MODEL, THRESHOLD, USE_REAL_LLM,
+)
 from project.pipeline.llm import (
     build_grounded_prompt,
     call_real_llm,
@@ -19,10 +23,78 @@ from project.pipeline.llm import (
 )
 
 
+def _run_agent_loop(question: str, session: AgentToolSession) -> Any:
+    from aieng.advanced_rag.agents.loop import AgentLoop
+
+    tools = []
+    if session.arm in ("dense", "dense-grep-open"):
+        tools.append(session.dense_search)
+    if session.arm in ("grep", "grep-open", "dense-grep-open"):
+        tools.append(session.grep_search)
+    if session.arm in ("grep-open", "dense-grep-open"):
+        tools.append(session.open_chunk)
+    instruction = (
+        "Answer the question using only information returned by your tools. "
+        "Search before answering; choose queries and search again if needed. "
+        "Grep accepts a regex; use a distinctive term, not a whole question. "
+        "For sources returned as previews, open the sources before relying on them. "
+        "Cite source numbers returned by the tools, never invent a source. "
+        "If the evidence is insufficient, set not_stated to true and answer to an empty string. "
+        'Return only JSON: {"answer": "text", "citations": [1], "not_stated": false}.'
+    )
+    final_instruction = (
+        "The call budget is exhausted. Answer only from evidence already read. "
+        'Return JSON: {"answer": "text or empty", "citations": [1], "not_stated": false}. '
+        "If insufficient, use an empty answer and set not_stated to true."
+    )
+    loop = AgentLoop(
+        tools, model=LLM_MODEL, instruction=instruction, max_tokens=LLM_MAX_TOKENS,
+        max_model_calls=AGENT_MAX_MODEL_CALLS, on_limit="answer", max_prompt_tokens=60000,
+        cache=False, max_retries=1, budget_message=final_instruction,
+        read_first=(lambda: bool(session.opened)) if session.arm in ("grep-open", "dense-grep-open") else None,
+        read_first_message=(
+            "Open the sources you rely on before answering. If no sources are available, "
+            'return JSON with an empty answer, empty citations and "not_stated": true.'
+        ),
+    )
+
+    async def run() -> Any:
+        return await asyncio.wait_for(loop.arun(question), timeout=AGENT_TIMEOUT_SECONDS)
+
+    return asyncio.run(run())
+
+
+def _real_agent_answer(question: str, role: str, arm: str) -> dict[str, Any]:
+    session = AgentToolSession(role, arm, AGENT_ARMS[arm].max_tool_calls)
+    response = _run_agent_loop(question, session)
+    ids = list(session.sources)
+    parsed = parse_grounded_response(response.final_text or response.text, ids)
+    citations = list(parsed.citations)
+    answered = not parsed.not_stated and (
+        arm not in ("grep-open", "dense-grep-open") or all(cid in session.opened for cid in citations)
+    )
+    return {
+        "retrieved_ids": ids,
+        "top_score": session.top_score,
+        "llm_called": True,
+        "status": "answered" if answered else "idk",
+        "answer": parsed.answer if answered else IDK_ANSWER,
+        "citations": citations if answered else [],
+        "dropped": list(parsed.dropped),
+        "trace": session.trace,
+        "tool_calls_made": session.calls,
+        "tool_calls": session.calls,
+        "retrieval_calls": session.retrieval_calls,
+        "final_context_ids": ids,
+        "arm": arm,
+        "model_calls": response.model_calls,
+    }
+
+
 def agent_answer(
     question: str,
     role: str = "Employee",
-    arm: Literal["dense", "dense-iterative", "grep", "grep-iterative", "hybrid"] = "dense",
+    arm: str = "dense",
 ) -> dict[str, Any]:
     """Answer a question using an agent arm from the agentic retrieval pipeline.
 
@@ -47,6 +119,9 @@ def agent_answer(
         raise ValueError(
             f"Unknown arm: {arm!r}. Available: {list(AGENT_ARMS.keys())}"
         )
+
+    if USE_REAL_LLM:
+        return _real_agent_answer(question, role, arm)
 
     agent_config = AGENT_ARMS[arm]
     executor = AgentExecutor(agent_config, role=role)
@@ -89,7 +164,10 @@ def agent_answer(
         "retrieved_ids": [
             c.get("chunk_id", c.get("doc_id")) for c in chunks
         ],
-        "top_score": chunks[0]["score"] if chunks else 0.0,
+        "top_score": max(
+            (search.hits[0]["score"] for search in retrieval_result["search_history"] if search.hits),
+            default=0.0,
+        ),
         "llm_called": bool(checked_contexts),
         "status": "idk",
         "answer": IDK_ANSWER,

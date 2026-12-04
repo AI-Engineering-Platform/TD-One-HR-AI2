@@ -1,8 +1,0 @@
-Mode: agent (K=5)
-Questions: 15; answered: 10; abstained: 5
-Rate@K: 0.47; Recall@K: 0.28; Precision@K: 0.15; MRR@K: 0.4667
-Reliability: {'abstention_rate': 0.3333, 'correct_abstention_rate': 0.0000, 'false_abstention_rate': 1.0000, 'status_cases': 15}
-Security pass: True; access violations: 0; answer leaks: 0; budget violations: 0
-Answer Rate: 66.7%
-Avg Retrieved: 5.0 (baseline: 5.0)
-Avg Tool Calls: 1.0

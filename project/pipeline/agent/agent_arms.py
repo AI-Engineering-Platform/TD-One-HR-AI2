@@ -4,11 +4,10 @@ An "arm" is a specific configuration of an agent with particular tools,
 parameters, and behavior. Similar to agent_native_retrieval.
 
 Available arms:
-- 'dense': Simple single-call dense search (baseline-like)
-- 'dense-iterative': Dense search with bounded query refinement
-- 'grep': Simple single-call grep search
-- 'grep-iterative': Grep search with refinement
-- 'hybrid': Try dense first, then grep if evidence is insufficient
+- 'dense': Dense search
+- 'grep': Grep search
+- 'grep-open': Grep search and open
+- 'dense-grep-open': Dense search, grep within dense results, and open
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ from collections.abc import Callable
 from typing import Any, Literal
 
 from project.pipeline.agent.agent_tools import DenseSearchTool, GrepSearchTool, SearchResult
-from project.config import THRESHOLD, TOP_K
+from project.config import AGENT_MAX_TOOL_CALLS, THRESHOLD, TOP_K
 
 
 @dataclass
@@ -29,7 +28,7 @@ class AgentArm:
     name: str
     description: str
     tool_type: Literal["dense", "grep", "hybrid"]
-    max_tool_calls: int = 5
+    max_tool_calls: int = AGENT_MAX_TOOL_CALLS
     use_refinement: bool = False
     fallback_tool: Literal["dense", "grep", None] = None
 
@@ -37,37 +36,26 @@ class AgentArm:
 AGENT_ARMS = {
     "dense": AgentArm(
         name="dense",
-        description="Single dense search call (closest to baseline)",
+        description="Dense search",
         tool_type="dense",
-        max_tool_calls=1,
         use_refinement=False,
-    ),
-    "dense-iterative": AgentArm(
-        name="dense-iterative",
-        description="Dense search with bounded query refinement",
-        tool_type="dense",
-        max_tool_calls=3,
-        use_refinement=True,
     ),
     "grep": AgentArm(
         name="grep",
-        description="Single grep search call",
+        description="Grep search",
         tool_type="grep",
-        max_tool_calls=1,
         use_refinement=False,
     ),
-    "grep-iterative": AgentArm(
-        name="grep-iterative",
-        description="Grep search with bounded query refinement",
+    "grep-open": AgentArm(
+        name="grep-open",
+        description="Grep search and open",
         tool_type="grep",
-        max_tool_calls=3,
         use_refinement=True,
     ),
-    "hybrid": AgentArm(
-        name="hybrid",
-        description="Try dense first, fallback to grep if evidence is insufficient",
+    "dense-grep-open": AgentArm(
+        name="dense-grep-open",
+        description="Dense search, grep within search results, and open",
         tool_type="hybrid",
-        max_tool_calls=5,
         use_refinement=True,
         fallback_tool="grep",
     ),

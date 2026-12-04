@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from project.config import IDK_ANSWER, THRESHOLD, USE_REAL_LLM
+from project.config import AGENT_ARM, IDK_ANSWER, PIPELINE, THRESHOLD, USE_REAL_LLM
 from project.pipeline.llm import build_grounded_prompt, call_real_llm, parse_grounded_response
 from project.pipeline.search import retrieve
 
@@ -31,6 +31,18 @@ def answer(question: str, role: str) -> dict[str, Any]:
     same for a question with no answer, a restricted one and a failed citation check,
     so it never reveals that a restricted document exists.
     """
+    if PIPELINE == "agentic":
+        from project.pipeline.agent.agent import agent_answer
+
+        return agent_answer(question, role=role, arm=AGENT_ARM)
+    if PIPELINE != "baseline":
+        raise ValueError(f"Unknown pipeline: {PIPELINE!r}")
+
+    return baseline_answer(question, role)
+
+
+def baseline_answer(question: str, role: str) -> dict[str, Any]:
+    """Run the baseline independently of the selected pipeline."""
     hits = retrieve(question, role)
     retrieved_ids = [h["chunk_id"] for h in hits]
     result: dict[str, Any] = {
