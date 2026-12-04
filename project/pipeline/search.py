@@ -14,11 +14,13 @@ score_cutoff() which "I don't know" cutoff matches the score.
 
 from __future__ import annotations
 
+from collections import Counter
 from functools import lru_cache
 from typing import Any
 
 import numpy as np
-from aieng.advanced_rag.retrieval.sparse import SparseEncoder, sparse_dot, weighted_rrf
+from aieng.advanced_rag.retrieval.embedders import tokenize
+from aieng.advanced_rag.retrieval.sparse import SparseEncoder, sparse_dot, sparse_index, weighted_rrf
 
 from project import config
 from project.config import TOP_K, VISIBLE_TO
@@ -79,11 +81,23 @@ def _keyword_index(role: str) -> tuple[list[int], SparseEncoder, list[dict[int, 
     return positions, encoder, [encoder.encode_document(t) for t in texts]
 
 
+def bm25_query(question: str) -> dict[int, float]:
+    """Return the question's word counts as a sparse vector for sparse_dot.
+
+    Standard BM25 weights each matching word by its IDF once:
+    score = sum over query words of IDF(word) * tf-part(word, chunk). The document
+    vectors from SparseEncoder.encode_document already carry the IDF, so the query side
+    holds plain counts. SparseEncoder.encode_query multiplies by IDF again, which would
+    square it and push rare words up far more than BM25 does.
+    """
+    return {i: float(n) for i, n in Counter(sparse_index(t) for t in tokenize(question)).items()}
+
+
 def _keyword(question: str, role: str) -> list[str]:
     """Rank the role's chunks by BM25, best first (no shared word: left out)."""
     chunks = get_index().chunks
-    positions, encoder, vectors = _keyword_index(role)
-    query = encoder.encode_query(question)
+    positions, _, vectors = _keyword_index(role)
+    query = bm25_query(question)
     scored = [(sparse_dot(query, v), chunks[p]["chunk_id"]) for p, v in zip(positions, vectors)]
     scored = [s for s in scored if s[0] > 0]
     scored.sort(key=lambda s: (-s[0], s[1]))

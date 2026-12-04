@@ -8,11 +8,12 @@ checks load the reranker (a few seconds per question on CPU).
 # ruff: noqa: D103  (test names say what each test checks)
 
 import pytest
+from aieng.advanced_rag.retrieval.sparse import SparseEncoder, sparse_dot
 
 from project import config
 from project.config import CORPUS_DIR, DOC_IDS, ROLES, TOP_K, VISIBLE_TO
 from project.pipeline.index import get_index
-from project.pipeline.search import _keyword_index, hybrid_candidates, retrieve, score_cutoff
+from project.pipeline.search import _keyword_index, bm25_query, hybrid_candidates, retrieve, score_cutoff
 from project.pipeline.stage1 import load_split
 from project.tests.test_search import HR_ROWS, TWIN_ROWS, questions
 
@@ -84,3 +85,14 @@ def test_unknown_pipeline_is_refused(monkeypatch):
     monkeypatch.setattr(config, "PIPELINE", "nope")
     with pytest.raises(ValueError):
         retrieve("How much vacation do I get?", "Employee")
+
+
+def test_bm25_applies_idf_once_not_squared():
+    texts = ["parental leave pay", "leave policy", "pay schedule", "leave rules"]
+    encoder = SparseEncoder.fit(texts)
+    doc = encoder.encode_document(texts[0])
+    # Standard BM25: each query word's weight in the document vector (IDF * tf-part),
+    # counted once per occurrence in the query.
+    expected = sum(doc[i] for i in bm25_query("parental leave"))
+    assert sparse_dot(bm25_query("parental leave"), doc) == pytest.approx(expected)
+    assert sparse_dot(bm25_query("leave leave"), doc) == pytest.approx(2 * doc[next(iter(bm25_query("leave")))])
