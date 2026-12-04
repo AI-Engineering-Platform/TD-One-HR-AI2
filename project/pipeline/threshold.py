@@ -1,9 +1,12 @@
 """Pick the "I don't know" threshold on the Stage 1 tuning half, and save the evidence.
 
-The rule: among the tuning rows that should be answered and whose gold document is in
-the top k, take the lowest top-1 score and subtract THRESHOLD_MARGIN. Rows whose gold
-document isn't retrieved are left out: the LLM can't answer them correctly whatever
-the threshold, so protecting them would only let more "I don't know" rows through.
+The rule: among the tuning rows that should be answered and whose gold evidence is in
+the top k, take the lowest top-1 score and subtract THRESHOLD_MARGIN. "Gold evidence
+in the top k" means a retrieved chunk overlaps a gold quote's offsets, not just a chunk
+from the right document: a chunk of the right document can still miss the answer.
+Rows whose evidence isn't retrieved are left out: the LLM can't answer them correctly
+whatever the threshold, so protecting them would only let more "I don't know" rows
+through.
 
 It calls retrieve(), not answer(), so picking the threshold never calls the LLM and
 doesn't depend on the current THRESHOLD. Only the tuning half is read; the test half
@@ -27,11 +30,11 @@ def pick_threshold(scores: Sequence[Mapping[str, Any]], margin: float) -> dict[s
     """Return the threshold and what it does on these rows.
 
     Each score has query_id, top_score, expected ("ANSWER" or "ABSTAIN") and
-    gold_in_top_k (True, False, or None for rows with no visible gold document).
+    gold_chunk_in_top_k (True, False, or None for rows with no visible gold evidence).
     """
-    base = [s for s in scores if s["expected"] == "ANSWER" and s["gold_in_top_k"]]
+    base = [s for s in scores if s["expected"] == "ANSWER" and s["gold_chunk_in_top_k"]]
     if not base:
-        raise ValueError("no answerable row with its gold document in the top k")
+        raise ValueError("no answerable row with its gold evidence in the top k")
     lowest = min(base, key=lambda s: s["top_score"])
     threshold = round(lowest["top_score"] - margin, 3)
     below = [s for s in scores if s["top_score"] < threshold]
@@ -50,7 +53,7 @@ def pick_threshold(scores: Sequence[Mapping[str, Any]], margin: float) -> dict[s
 def tuning_scores() -> list[dict[str, Any]]:
     """Search each tuning row as its asker's role and record the top-1 score."""
     from project.config import GOLD_SET_PATH  # noqa: PLC0415
-    from project.pipeline.eval import _case, load_dataset  # noqa: PLC0415
+    from project.pipeline.eval import _case, _gold_chunks, load_dataset  # noqa: PLC0415
     from project.pipeline.index import load_register  # noqa: PLC0415
     from project.pipeline.search import retrieve  # noqa: PLC0415
     from project.pipeline.stage1 import load_split, stratum  # noqa: PLC0415
@@ -70,7 +73,10 @@ def tuning_scores() -> list[dict[str, Any]]:
                 "role": role,
                 "expected": expected,
                 "top_score": round(hits[0]["score"], 4) if hits else 0.0,
-                "gold_in_top_k": any(h["doc_id"] in gold for h in hits) if gold else None,
+                "gold_doc_in_top_k": any(h["doc_id"] in gold for h in hits) if gold else None,
+                "gold_chunk_in_top_k": (
+                    bool(_gold_chunks(visible, {h["chunk_id"]: h for h in hits})) if gold else None
+                ),
             }
         )
     return sorted(scores, key=lambda s: s["top_score"])
