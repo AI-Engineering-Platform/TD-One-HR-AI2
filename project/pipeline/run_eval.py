@@ -3,6 +3,12 @@
     python -m project.pipeline.run_eval                     # Stage 1 test half, graded
     python -m project.pipeline.run_eval --rows day1         # the 15 Day 1 rows
     python -m project.pipeline.run_eval --no-judge          # skip the grader
+    python -m project.pipeline.run_eval --rows stage1-tune  # the tuning half
+    python -m project.pipeline.run_eval --no-threshold      # every question to the LLM
+
+--no-threshold is for comparing results with and without the threshold: does it refuse
+questions whose evidence was retrieved, and how many "I don't know" rows does the LLM
+decline on its own? Decide on the tuning half; the test half only reports.
 
 The grader (JUDGE_MODEL) is a paid model, so a run with it opens a spend guard that
 stops the run once the estimate passes SPEND_LIMIT_USD.
@@ -11,6 +17,7 @@ stops the run once the estimate passes SPEND_LIMIT_USD.
 from __future__ import annotations
 
 import argparse
+import functools
 import os
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -95,8 +102,9 @@ def main() -> None:
     from project.pipeline.stage1 import load_split  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--rows", choices=["stage1-test", "day1"], default="stage1-test")
+    parser.add_argument("--rows", choices=["stage1-test", "stage1-tune", "day1"], default="stage1-test")
     parser.add_argument("--no-judge", action="store_true", help="skip the paid grader")
+    parser.add_argument("--no-threshold", action="store_true", help="send every question to the LLM (comparison only)")
     args = parser.parse_args()
     use_judge = not args.no_judge
     if use_judge and not USE_REAL_LLM:
@@ -105,15 +113,18 @@ def main() -> None:
     mode = "end_to_end"
     max_tool_calls = 0
     dataset = load_dataset(GOLD_SET_PATH)
-    day1 = args.rows == "day1"
-    rows = select_day1_rows(dataset) if day1 else select_split_rows(dataset, load_split()["test"])
+    if args.rows == "day1":
+        rows = select_day1_rows(dataset)
+    else:
+        rows = select_split_rows(dataset, load_split()[args.rows.removeprefix("stage1-")])
+    runner = functools.partial(answer, use_threshold=False) if args.no_threshold else answer
     index = get_index()
     register = load_register()
 
     def run() -> tuple[list[dict[str, Any]], dict[str, Any]]:
         return evaluate(
             rows,
-            answer,
+            runner,
             index.chunks,
             register,
             mode="end_to_end",
@@ -153,7 +164,7 @@ def main() -> None:
         "embedding_model": EMBED_MODEL,
         "llm_model": LLM_MODEL,
         "use_real_llm": USE_REAL_LLM,
-        "threshold": THRESHOLD,
+        "threshold": None if args.no_threshold else THRESHOLD,
     }
     run_dir = save_run(records, summary, RUNS_DIR, setup=setup)
     print(f"Evaluation run saved to: {run_dir}")
