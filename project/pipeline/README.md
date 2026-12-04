@@ -6,7 +6,7 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 | --- | --- |
 | `index.py` | Loads the corpus, chunks it, tags each chunk's audience, embeds the chunks |
 | `search.py` | `retrieve(question, role, k)`: the audience filter **before** ranking, then dense search |
-| `answer.py` | `answer(question, role)`: threshold, one LLM call, citation check |
+| `answer.py` | `answer(question, role)`: selects baseline or agentic pipeline |
 | `llm.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
 | `eval.py` | Runs retrieval-only or end-to-end evaluation, scores metrics, checks access, and saves run reports |
 
@@ -96,7 +96,7 @@ The `GroundedLLMResult` returned by `parse_grounded_response()` has these fields
 - `dropped`: source numbers that did not match a retrieved passage.
 - `not_stated`: whether the pipeline should abstain.
 
-`answer.py` should call `retrieve()` only after applying the role filter and only
+The baseline calls `retrieve()` only after applying the role filter and only
 call `call_real_llm()` when the top retrieval score meets the configured
 threshold. A threshold miss, API failure, malformed JSON, missing citation, or
 invalid citation should set the response to `"I couldn't find an answer in the
@@ -115,7 +115,10 @@ For agent runs, each trace event should expose returned `evidence_ids` or `doc_i
 
 Each chunk is a record with `chunk_id` (`"{doc_id}::{i:04d}"`), `doc_id`, `audience`, `text`, `start` and `end`. Keep `start` and `end`: the eval needs them to score hit@5.
 
-Hybrid search, a reranker and the agent (Days 2 and 3) replace what `retrieve()` does, chosen by the `PIPELINE` setting, so `answer()` doesn't change.
+`PIPELINE` selects `baseline` or `agentic` inside `answer()`. The agentic
+pipeline uses the configured `AGENT_ARM`; its tools retain the same
+role-filtered chunk IDs. See [agent/README.md](agent/README.md) for its
+tool and model-call limits.
 
 ## Evaluation harness
 

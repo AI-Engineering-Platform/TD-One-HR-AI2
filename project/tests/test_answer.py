@@ -44,6 +44,7 @@ def run(monkeypatch):
             return reply
 
         monkeypatch.setattr(answer_module, "retrieve", lambda question, role: fake_hits(top_score) if top_score else [])
+        monkeypatch.setattr(answer_module, "PIPELINE", "baseline")
         monkeypatch.setattr(answer_module, "USE_REAL_LLM", True)
         monkeypatch.setattr(answer_module, "call_real_llm", fake_llm)
         out = answer_module.answer("a question", "Employee")
