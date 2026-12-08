@@ -110,8 +110,12 @@ def parse_grounded_response(
     )
 
 
-def call_real_llm(prompt: str) -> str:
-    """Send one prompt and return text, or ``""`` for an API failure."""
+def call_real_llm(prompt: str, model: str = LLM_MODEL, max_tokens: int = LLM_MAX_TOKENS) -> str:
+    """Send one prompt and return text, or ``""`` for an API failure.
+
+    The answer pipeline uses the defaults (LLM_MODEL); the eval's grader passes
+    JUDGE_MODEL and its own token limit.
+    """
     if not prompt.strip():
         raise ValueError("prompt must not be empty")
 
@@ -130,8 +134,8 @@ def call_real_llm(prompt: str) -> str:
         with OpenAI(**client_kwargs) as client:
             complete = ChatCompleter(
                 client,
-                LLM_MODEL,
-                max_tokens=LLM_MAX_TOKENS,
+                model,
+                max_tokens=max_tokens,
                 temperature=0.0,
                 disable_reasoning=True,
             )

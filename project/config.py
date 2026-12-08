@@ -54,21 +54,24 @@ DAY1_DOC_IDS = [
     "HR-PRC-002_workplace-investigation-procedure.md",
 ]
 
-# The documents to index. None means every document in the corpus register
-# (Stage 1 and later).
-DOC_IDS: list[str] | None = DAY1_DOC_IDS
+# The documents to index. None means the Stage 1 corpus: every English `Current`
+# document in the register, 247 of them (the rule is stage1.in_stage1_corpus).
+# Set DAY1_DOC_IDS to rebuild the Day 1 index (also kept at the baseline-v1 tag).
+DOC_IDS: list[str] | None = None
 
 # --- Roles and access --------------------------------------------------------------
-ROLES = ("Employee", "Manager", "HR")
+# One role per audience level in the register, ranked like the gold set's scorer:
+# Employee < Manager < HR < HR leadership.
+ROLES = ("Employee", "Manager", "HR", "HR leadership")
 
 # Maps the register's `audience` column to the role that may see the document.
-# None of the 13 Day 1 documents is a Managers document,
-# so Manager first matters in Stage 1.
+# None of the 13 Day 1 documents is a Managers or HR leadership document;
+# Stage 1 brings in 9 Managers and 4 HR leadership documents.
 ROLE_OF_AUDIENCE = {
     "Employees": "Employee",
     "Managers": "Manager",
     "HR only": "HR",
-    "HR leadership": "HR",
+    "HR leadership": "HR leadership",
 }
 
 # Which document roles each user role may see. Applied before ranking.
@@ -76,6 +79,7 @@ VISIBLE_TO = {
     "Employee": {"Employee"},
     "Manager": {"Employee", "Manager"},
     "HR": {"Employee", "Manager", "HR"},
+    "HR leadership": {"Employee", "Manager", "HR", "HR leadership"},
 }
 
 # --- Chunking ----------------------------------------------------------------------
@@ -87,16 +91,32 @@ EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # vectors normalised, so a dot product i
 TOP_K = 5
 
 # Below this top-1 score, answer() says "I don't know" without calling the LLM.
-# Picked as the lowest answerable top-1 score minus 0.01 on the 15 Day 1 rows.
+# Stage 1: picked on the 33 tuning rows by project/pipeline/threshold.py (evidence in
+# project/eval/stage1_threshold.json): the lowest top-1 score among rows that should be
+# answered and whose gold evidence chunk is in the top 5 (hr-024, 0.686), minus the margin.
+# It catches 7 of the 14 "I don't know" rows and refuses hr-025, a retrieval miss.
+# Day 1 had the same value by coincidence (0.686 - 0.01 on the 15 Day 1 rows).
 THRESHOLD = 0.676
+THRESHOLD_MARGIN = 0.01  # keeps answerable rows a little above the line
 
 # --- LLM ---------------------------------------------------------------------------
-# False: a fake LLM that cites the top chunk (checks the target numbers).
+# False: a fake LLM that cites the top chunk (checks retrieval and the threshold only).
 # True: the real model through call_real_llm(). The key lives in .env, never here.
-USE_REAL_LLM = False
+# True from Stage 1: every reported run uses the real model. Tests use fakes either way.
+USE_REAL_LLM = True
 LLM_MODEL = "Qwen3_6-35B-A3B"  # through the Vector proxy (URL and key in .env)
 LLM_MAX_TOKENS = 512  # enough for a short answer plus the JSON around it
 LLM_TIMEOUT_SECONDS = 60  # a slower reply counts as a failure: answer() says "I don't know"
+
+# --- Grader ------------------------------------------------------------------------
+# The eval's answer grader (judge_with_llm) uses a different, stronger model than the
+# one answering, so the answering model never grades its own work. Paid, about $0.30
+# per 32-question run. Keep it fixed across runs that are compared with each other.
+JUDGE_MODEL = "claude-sonnet-5-5"
+JUDGE_MAX_TOKENS = 1024  # the grader's JSON is longer than an answer's
+# A run stops once its estimated spend passes this many dollars (a guard against a
+# runaway loop, not a budget). ADVANCED_RAG_SPEND_LIMIT_USD in .env overrides it.
+SPEND_LIMIT_USD = 2.0
 
 # --- Answers -----------------------------------------------------------------------
 # Shown whenever answer() can't answer.

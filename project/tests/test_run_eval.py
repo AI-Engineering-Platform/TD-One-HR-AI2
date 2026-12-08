@@ -31,3 +31,19 @@ def test_select_day1_rows_rejects_missing_or_duplicate_cases(rows: list[dict[str
     """Fail clearly if the fixed Day 1 dataset is incomplete or duplicated."""
     with pytest.raises(ValueError, match="exactly 15 required rows"):
         select_day1_rows(rows)
+
+
+def test_select_split_rows_keeps_the_split_order() -> None:
+    """Rows come back in the split's order, and only those rows."""
+    from project.pipeline.run_eval import select_split_rows  # noqa: PLC0415
+
+    rows = [{"query_id": q} for q in ("hr-1", "hr-2", "hr-3")]
+    assert [r["query_id"] for r in select_split_rows(rows, ["hr-3", "hr-1"])] == ["hr-3", "hr-1"]
+
+
+def test_select_split_rows_rejects_a_missing_row() -> None:
+    """A split row that the gold set no longer has stops the run."""
+    from project.pipeline.run_eval import select_split_rows  # noqa: PLC0415
+
+    with pytest.raises(ValueError, match="hr-9"):
+        select_split_rows([{"query_id": "hr-1"}], ["hr-1", "hr-9"])

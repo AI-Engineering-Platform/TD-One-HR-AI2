@@ -2,7 +2,7 @@
 
 The 3-day build of the team's HR knowledge assistant on The Bank HR Corpus.
 
-**Minimum scope (the baseline, Day 1):** dense retrieval (`bge-small-en-v1.5`), one `audience` field (Employee / Manager / HR) applied **before** ranking, a score threshold, one LLM call per question, validated citations, a small eval on 15 questions, and later a Streamlit/Gradio chat UI. This is the floor the team commits to, and the baseline every later technique must beat.
+**Minimum scope (the baseline, Day 1):** dense retrieval (`bge-small-en-v1.5`), one `audience` field (Employee / Manager / HR / HR leadership) applied **before** ranking, a score threshold, one LLM call per question, validated citations, a small eval on 15 questions, and later a Streamlit/Gradio chat UI. This is the floor the team commits to, and the baseline every later technique must beat.
 
 **After the baseline:** more data and more advanced techniques: hybrid search + reranker on Day 2, agentic retrieval on Day 3. Each stage starts only when the one before it is done, and a technique is kept only if the eval improves. See [After the baseline](#after-the-baseline).
 
@@ -66,7 +66,7 @@ The comparison lives in [harness_v1.ipynb](../experiments/harness_v1.ipynb) (no 
 flowchart TB
     subgraph D1["Index + test set"]
         direction LR
-        A["A · Documents (13)<br/>audience = Employee / Manager / HR"] --> B["A · Chunking<br/>chunk_id + audience"]
+        A["A · Documents (13)<br/>audience = Employee / Manager / HR / HR leadership"] --> B["A · Chunking<br/>chunk_id + audience"]
         B --> C["A · Embeddings<br/>(bge-small-en-v1.5)"]
         C --> S["A · Vector store<br/>(in-memory)"]
         G["B · Test set (15 questions)<br/>incl. 3 access pairs<br/>+ 2 null questions"]
@@ -180,21 +180,22 @@ sequenceDiagram
 
 The system never confirms that a restricted document exists, because the confirmation is itself a leak (e.g. an Employee learning an HR file on a topic exists). No second, unfiltered search is built; the UI mockup's 🔒 badge is replaced by the "I don't know" wording above.
 
-## Decision: three roles, with Manager as its own role
+## Decision: four roles, one per audience level
 
-**Agreed by Frank and Kavitha on 1 December 2026.** The roles are Employee, Manager and HR.
+**Manager as its own role: agreed by Frank and Kavitha on 1 December 2026. HR leadership as its own role: Frank, 2 December 2026.** The roles are Employee, Manager, HR and HR leadership.
 
-The corpus has four audience levels, and the gold set's scorer ranks them: Employees < Managers < HR only < HR leadership (`ACCESS_RANK` in [scoring.py](../../hr_gold_set/scoring.py)). 8 gold rows are asked by a Manager. Both two-role mappings disagreed with that ranking:
+The corpus has four audience levels, and the gold set's scorer ranks them: Employees < Managers < HR only < HR leadership (`ACCESS_RANK` in [scoring.py](../../hr_gold_set/scoring.py)). Each role sees its own level and every level below it, so the filter matches the scorer exactly. Merging any two levels into one role breaks a gold row:
 
 | Option | What goes wrong |
 |---|---|
 | Managers count as HR | A manager's search reaches HR-only documents, which the scorer counts as context leaks on the Manager rows |
 | Managers count as Employee | Managers can't see the 9 Managers documents, so they get wrong refusals |
-| **Manager as its own role (chosen)** | Matches the scorer: no leaks, no wrong refusals |
+| HR only and HR leadership as one HR role (the 1 December choice) | HR staff reach the 4 HR leadership documents (committee minutes). hr-058 and hr-082 test that HR staff can't see them, so the scorer counts context leaks, and leaks above 0 fail every Stage 1 run |
+| **One role per level (chosen)** | Matches the scorer: no leaks, no wrong refusals |
 
-**What it changes:** `config.py` only: a third role in `ROLES`, `Managers` mapped to `Manager` in `ROLE_OF_AUDIENCE`, and `VISIBLE_TO` giving Manager the Employee and Manager documents, and HR all three. The filter code reads these settings, so it doesn't change. The UI role picker gets a third choice.
+**What it changes:** `config.py`: `HR leadership` in `ROLES`, `HR leadership` mapped to its own role in `ROLE_OF_AUDIENCE`, and in `VISIBLE_TO` HR sees Employee, Manager and HR documents while HR leadership sees all four. The eval's asker-to-role mapping in `eval.py` follows the same settings. The filter code reads these settings, so it doesn't change. `project/tests/test_roles.py` checks the settings against the scorer for all 16 asker/document pairs. The UI role picker gets four choices.
 
-**Effect on results:** none on Day 1, since the 13 documents and 15 rows have no Managers content. It matters from Stage 1, which indexes the 9 Managers documents and includes Manager rows.
+**Effect on results:** none on Day 1: the 13 documents and 15 rows have no Managers or HR leadership content. It matters from Stage 1, which indexes the 9 Managers and 4 HR leadership documents and includes Manager, HR leadership (hr-056) and HR-staff-blocked rows (hr-058, hr-082).
 
 ## After the baseline
 
@@ -214,7 +215,7 @@ On 15 questions, one row is 10% of the answerable set, so a technique can't show
 | Stage | Documents | Gold rows added | What's new to build |
 |---|---|---|---|
 | Minimum | 13 | 15 | (Day 1) |
-| **1** | All 247 English `Current` documents | Single-hop, access and null rows: about 57 in total | A longer document list in `config.py`; a new threshold; the Managers documents and rows (see [three roles](#decision-three-roles-with-manager-as-its-own-role)) |
+| **1** | All 247 English `Current` documents | Single-hop, access and null rows: 65 in total | A longer document list in `config.py`; a new threshold; the Managers and HR leadership documents and rows (see [four roles](#decision-four-roles-one-per-audience-level)) |
 | 2 | Add superseded and draft documents | About 8 rows whose old answer differs from the current one | A document-status filter, built like the audience filter |
 | 3 | Same | 14 multi-hop, comparison and temporal rows | The technique that suits them: agentic retrieval (below) |
 | Optional | Add 5 French documents; CSV tables | 4 French rows; 13 table rows (`gold_set_tables.jsonl`) | A multilingual embedding model; a way to search tables. Last, or dropped |
