@@ -72,7 +72,7 @@ late = ["torch>=2.2", "transformers>=4.40", "numpy>=1.26"]
 # exact because the 2.x line ships breaking changes every few weeks: 2.6.0
 # namespaced artifacts, 2.7.0 moved pyarrow, and 2.10.0 changed session
 # behaviour the loop depends on.
-agents = ["google-adk==2.10.0", "litellm>=1.84"]
+agents = ["google-adk==2.16.0", "litellm>=1.84"]
 # Langfuse tracing. Every third-party import in `tracing` is function-local
 # behind `try/except ImportError`, so the module imports and soft-fails without
 # this extra. The OpenInference instrumentors are deliberately absent: the ADK
