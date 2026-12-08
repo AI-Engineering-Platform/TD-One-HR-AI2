@@ -1,0 +1,8 @@
+Mode: end_to_end (K=5)
+Questions: 32; failed: 0; non-applicable: 0
+Rate@K: 0.8333333333333334; Recall@K: 0.5982804232804233; Precision@K: 0.34444444444444444; MRR@K: 0.6638888888888889
+Reliability: {'abstention_rate': 0.5, 'correct_abstention_rate': 0.8571428571428571, 'false_abstention_rate': 0.2222222222222222, 'status_cases': 32}
+Security pass: False; access violations: 0; answer leaks: 0; budget violations: 0
+Latency P50/P95 (s): 8.665335792000405 / 13.030984499957412
+Average system tokens: 1421.25; retrieval calls: None
+Judge metrics: {'assessed_answerable_cases': 18, 'failed_cases': 0, 'evidence_sufficiency_rate': 0.8888888888888888, 'answer_correctness_rate': 0.7222222222222222, 'groundedness': 0.9642857142857143, 'citation_correctness': 0.975}

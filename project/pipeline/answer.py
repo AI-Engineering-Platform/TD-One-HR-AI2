@@ -25,12 +25,16 @@ def fake_llm_reply(passages: list[str]) -> str:
     )
 
 
-def answer(question: str, role: str) -> dict[str, Any]:
+def answer(question: str, role: str, *, use_threshold: bool = True) -> dict[str, Any]:
     """Answer a question for a role, as the dictionary in project/pipeline/README.md.
 
     status is "answered" or "idk". On "idk", answer holds the IDK_ANSWER wording: the
     same for a question with no answer, a restricted one and a failed citation check,
     so it never reveals that a restricted document exists.
+
+    use_threshold=False sends every question with a hit to the LLM. It exists only for
+    the eval's with/without-threshold comparison (run_eval --no-threshold); the UI and
+    the scored runs keep the default.
     """
     hits = retrieve(question, role)
     retrieved_ids = [h["chunk_id"] for h in hits]
@@ -44,7 +48,8 @@ def answer(question: str, role: str) -> dict[str, Any]:
         "dropped": [],  # source numbers the LLM cited that match no retrieved passage
         "trace": [],  # empty in the baseline; the Day 3 agent records its steps here
     }
-    if not hits or result["top_score"] < score_cutoff():  # THRESHOLD, or RERANK_THRESHOLD in hybrid
+    # score_cutoff(): THRESHOLD, or RERANK_THRESHOLD in hybrid
+    if not hits or (use_threshold and result["top_score"] < score_cutoff()):
         return result  # nothing relevant enough: skip the LLM
 
     passages = [h["text"] for h in hits]

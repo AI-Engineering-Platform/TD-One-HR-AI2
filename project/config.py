@@ -93,7 +93,7 @@ TOP_K = 5
 # Below this top-1 score, answer() says "I don't know" without calling the LLM.
 # Stage 1: picked on the 33 tuning rows by project/pipeline/threshold.py (evidence in
 # project/eval/stage1_threshold.json): the lowest top-1 score among rows that should be
-# answered and whose gold document is in the top 5 (hr-024, 0.686), minus the margin.
+# answered and whose gold evidence chunk is in the top 5 (hr-024, 0.686), minus the margin.
 # It catches 7 of the 14 "I don't know" rows and refuses hr-025, a retrieval miss.
 # Day 1 had the same value by coincidence (0.686 - 0.01 on the 15 Day 1 rows).
 THRESHOLD = 0.676
@@ -106,17 +106,21 @@ THRESHOLD_MARGIN = 0.01  # keeps answerable rows a little above the line
 # reasons in project/docs/3day_scope.md. The baseline settings above are unchanged.
 PIPELINES = ("baseline", "hybrid_rerank")
 RRF_K = 60  # the standard RRF constant: score = weight / (RRF_K + rank)
+# BM25 applies IDF once (search.bm25_query). Weight sweep on the tuning half
+# (python -m project.pipeline.fusion_sweep, project/eval/stage1_fusion_sweep.json):
+# every setting from dense 0.2 to 0.8, 20 or 40 candidates, gives the same result, so
+# these stay.
 DENSE_WEIGHT = 0.2
 BM25_WEIGHT = 0.8
 FUSION_DEPTH = 50  # each search hands its top 50 to the merge
 # Picked on the tuning half:
 # python -m project.pipeline.threshold --pipeline hybrid_rerank
-# Both rerankers put the gold document in the top 5 for all 19 answerable tuning rows.
+# Both rerankers put the gold evidence in the top 5 for all 19 answerable tuning rows.
 # MiniLM (cross-encoder/ms-marco-MiniLM-L-6-v2, 0.4 s) gave no working cutoff: it scores
 # hr-025 ("PTO") below every "I don't know" row, so its cutoff catches 0 of 14
-# (project/eval/stage1_rerank_threshold_minilm.json). bge-reranker-base catches 5 of 14
+# (project/eval/stage1_rerank_threshold_minilm.json). bge-reranker-base catches 4 of 14
 # and refuses no answerable row (project/eval/stage1_rerank_threshold.json), at about
-# 2.5 s per question on CPU.
+# 2.5 s per question on CPU. The dense threshold catches 7 of 14 on the same rows.
 RERANK_MODEL = "BAAI/bge-reranker-base"
 RERANK_CANDIDATES = 20  # merged candidates the cross-encoder rescores
 # The reranker's "I don't know" cutoff, on its own 0-to-1 scale. Same rule as THRESHOLD

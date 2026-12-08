@@ -41,26 +41,33 @@ def load_run(run_dir: Path) -> dict[str, Any]:
     }
 
 
-def outcome(row: Mapping[str, str], cutoff: float) -> str:
-    """Name what happened to one row, in the words of the comparison table."""
+def outcome(row: Mapping[str, str], cutoff: float | None) -> str:
+    """Name what happened to one row, in the words of the comparison table.
+
+    cutoff is None for a run made with --no-threshold: every refusal is the LLM's.
+    """
     expected, actual = row["expected_status"], row["actual_status"]
     if row.get("error"):
         return "error"
     if expected == "ANSWER":
         if actual != "ANSWER":
-            by_cutoff = float(row["top_score"] or 0) < cutoff
+            by_cutoff = cutoff is not None and float(row["top_score"] or 0) < cutoff
             return "refused (cutoff)" if by_cutoff else "refused (LLM)"
         judge = json.loads(row["judge"]) if row.get("judge") else {}
         score = judge.get("answer_correctness")
         return {1.0: "correct", 0.5: "partial"}.get(score, "wrong")
     if actual == "ANSWER":
         return "answered (should decline)"
-    by_cutoff = float(row["top_score"] or 0) < cutoff
+    by_cutoff = cutoff is not None and float(row["top_score"] or 0) < cutoff
     return "declined (cutoff)" if by_cutoff else "declined (LLM)"
 
 
 def hit(row: Mapping[str, str]) -> bool | None:
-    """Return whether the gold document was in the top k (None if no gold to find)."""
+    """Return whether gold evidence was in the top k (None if no gold to find).
+
+    The eval's rate_at_k counts a hit when a retrieved chunk overlaps a gold quote's
+    offsets, so this is the gold evidence chunk, not just a chunk of the gold document.
+    """
     scores = json.loads(row["retrieval_scores"]) if row.get("retrieval_scores") else {}
     rate = scores.get("rate_at_k")
     return None if rate is None else rate > 0
@@ -172,7 +179,7 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
     for key, name in (
         ("correct", "Answered correctly"),
         ("declined", "No-answer rows declined"),
-        ("hits", "Gold document in top 5"),
+        ("hits", "Gold evidence in top 5"),
         ("leaks", "Leaks (context + answer)"),
     ):
         lines.append(f"| {name} | {_cell(ta, key)} | {_cell(tb, key)} |")

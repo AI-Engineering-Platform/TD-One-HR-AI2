@@ -6,6 +6,12 @@
     python -m project.pipeline.run_eval --rows day3         # Stage 3 + Stage 1 test
     python -m project.pipeline.run_eval --no-judge          # skip the grader
     python -m project.pipeline.run_eval --pipeline hybrid_rerank   # hybrid + reranker
+    python -m project.pipeline.run_eval --rows stage1-tune  # the tuning half
+    python -m project.pipeline.run_eval --no-threshold      # every question to the LLM
+
+--no-threshold is for comparing results with and without the threshold: does it refuse
+questions whose evidence was retrieved, and how many "I don't know" rows does the LLM
+decline on its own? Decide on the tuning half; the test half only reports.
 
 The grader (JUDGE_MODEL) is a paid model, so a run with it opens a spend guard that
 stops the run once the estimate passes SPEND_LIMIT_USD.
@@ -14,6 +20,7 @@ stops the run once the estimate passes SPEND_LIMIT_USD.
 from __future__ import annotations
 
 import argparse
+import functools
 import os
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -61,7 +68,7 @@ def select_split_rows(rows: Sequence[Mapping[str, Any]], query_ids: Sequence[str
     return [by_id[query_id] for query_id in query_ids]
 
 
-ROW_SETS = ("stage1-test", "stage3", "day3", "day1")
+ROW_SETS = ("stage1-test", "stage1-tune", "stage3", "day3", "day1")
 
 
 def split_query_ids(name: str, stage1_test: Sequence[str], stage3: Sequence[str]) -> list[str]:
@@ -83,6 +90,20 @@ def split_query_ids(name: str, stage1_test: Sequence[str], stage3: Sequence[str]
     if duplicates:
         raise ValueError(f"row set {name!r} repeats rows: {duplicates}")
     return ids
+
+
+def select_rows(rows: Sequence[Mapping[str, Any]], name: str) -> list[Mapping[str, Any]]:
+    """Select the gold rows of one saved row set in ``ROW_SETS``, in its order."""
+    from project.pipeline.stage1 import load_split  # noqa: PLC0415
+    from project.pipeline.stage3 import load_stage3_ids  # noqa: PLC0415
+
+    if name == "day1":
+        return select_day1_rows(rows)
+    split = load_split()
+    if name == "stage1-tune":
+        return select_split_rows(rows, split["tune"])
+    stage3_ids = load_stage3_ids() if name in ("stage3", "day3") else []
+    return select_split_rows(rows, split_query_ids(name, split["test"], stage3_ids))
 
 
 def judge_cost_usd(records: Sequence[Mapping[str, Any]], model: str) -> float | None:
@@ -120,13 +141,12 @@ def main() -> None:
     )
     from project.pipeline.index import get_index, load_register  # noqa: PLC0415
     from project.pipeline.search import score_cutoff  # noqa: PLC0415
-    from project.pipeline.stage1 import load_split  # noqa: PLC0415
-    from project.pipeline.stage3 import load_stage3_ids  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--rows", choices=ROW_SETS, default="stage1-test")
     parser.add_argument("--no-judge", action="store_true", help="skip the paid grader")
     parser.add_argument("--pipeline", choices=PIPELINES, default=config.PIPELINE)
+    parser.add_argument("--no-threshold", action="store_true", help="send every question to the LLM (comparison only)")
     args = parser.parse_args()
     config.PIPELINE = args.pipeline  # retrieve() and answer() read it at call time
     pipeline = args.pipeline
@@ -139,19 +159,15 @@ def main() -> None:
     # search and no tool calls. AGENT_MAX_SEARCHES comes with the agentic pipeline.
     max_tool_calls = config.AGENT_MAX_SEARCHES if pipeline == "agentic" else 0
     dataset = load_dataset(GOLD_SET_PATH)
-    day1 = args.rows == "day1"
-    if day1:
-        rows = select_day1_rows(dataset)
-    else:
-        stage3_ids = load_stage3_ids() if args.rows in ("stage3", "day3") else []
-        rows = select_split_rows(dataset, split_query_ids(args.rows, load_split()["test"], stage3_ids))
+    rows = select_rows(dataset, args.rows)
+    runner = functools.partial(answer, use_threshold=False) if args.no_threshold else answer
     index = get_index()
     register = load_register()
 
     def run() -> tuple[list[dict[str, Any]], dict[str, Any]]:
         return evaluate(
             rows,
-            answer,
+            runner,
             index.chunks,
             register,
             mode="end_to_end",
@@ -193,7 +209,8 @@ def main() -> None:
         "embedding_model": EMBED_MODEL,
         "llm_model": LLM_MODEL,
         "use_real_llm": USE_REAL_LLM,
-        "threshold": score_cutoff(),  # THRESHOLD, or RERANK_THRESHOLD for hybrid_rerank
+        # THRESHOLD, or RERANK_THRESHOLD for hybrid_rerank; None when the run skips it
+        "threshold": None if args.no_threshold else score_cutoff(),
     }
     if pipeline == "hybrid_rerank":
         setup["hybrid"] = {

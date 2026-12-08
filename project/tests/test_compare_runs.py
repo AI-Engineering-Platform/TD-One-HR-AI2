@@ -49,3 +49,8 @@ def test_cost_averages_skip_runs_saved_before_the_cost_columns():
     assert (_cell(t, "llm_calls"), _cell(t, "searches"), _cell(t, "tokens"), _cell(t, "seconds")) == (
         "3.0", "2.0", "860", "4.5 s"
     )
+
+
+def test_a_run_without_threshold_names_every_refusal_the_llms() -> None:
+    assert outcome(_row("ANSWER", "ABSTAIN", top_score=0.5), cutoff=None) == "refused (LLM)"
+    assert outcome(_row("ABSTAIN", "ABSTAIN", top_score=0.5), cutoff=None) == "declined (LLM)"

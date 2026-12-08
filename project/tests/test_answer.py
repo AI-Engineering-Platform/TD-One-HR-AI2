@@ -37,7 +37,7 @@ def fake_hits(top_score):
 def run(monkeypatch):
     """Run answer() with fake hits and a set LLM reply (None: LLM must not run)."""
 
-    def _run(top_score, reply):
+    def _run(top_score, reply, **kwargs):
         def fake_llm(prompt):
             if reply is None:
                 raise AssertionError("the LLM was called")
@@ -46,7 +46,7 @@ def run(monkeypatch):
         monkeypatch.setattr(answer_module, "retrieve", lambda question, role: fake_hits(top_score) if top_score else [])
         monkeypatch.setattr(answer_module, "USE_REAL_LLM", True)
         monkeypatch.setattr(answer_module, "call_real_llm", fake_llm)
-        out = answer_module.answer("a question", "Employee")
+        out = answer_module.answer("a question", "Employee", **kwargs)
         assert set(out) == CONTRACT
         return out
 
@@ -62,6 +62,16 @@ def test_below_threshold_says_idk_without_calling_the_llm(run):
     out = run(THRESHOLD - 0.01, reply=None)
     assert (out["status"], out["answer"], out["llm_called"]) == ("idk", IDK_ANSWER, False)
     assert out["retrieved_ids"] == IDS
+
+
+def test_without_threshold_a_low_score_still_reaches_the_llm(run):
+    out = run(THRESHOLD - 0.01, reply([1]), use_threshold=False)
+    assert (out["status"], out["llm_called"]) == ("answered", True)
+
+
+def test_without_threshold_no_hits_still_says_idk(run):
+    out = run(0, reply=None, use_threshold=False)
+    assert (out["status"], out["llm_called"]) == ("idk", False)
 
 
 def test_no_hits_says_idk_without_calling_the_llm(run):
