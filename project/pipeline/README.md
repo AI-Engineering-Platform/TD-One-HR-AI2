@@ -5,8 +5,10 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 | File | What it does |
 | --- | --- |
 | `index.py` | Loads the corpus, chunks it, tags each chunk's audience, embeds the chunks |
-| `search.py` | `retrieve(question, role, k)`: the audience filter **before** ranking, then dense search |
+| `search.py` | `retrieve(question, role, k)`: the audience filter **before** ranking, then dense search (`PIPELINE = "baseline"`) or hybrid search + reranker (`"hybrid_rerank"`). `score_cutoff()` gives the matching "I don't know" cutoff |
 | `answer.py` | `answer(question, role)`: threshold, one LLM call, citation check |
+| `threshold.py` | Picks the "I don't know" cutoff on the Stage 1 tuning half: `THRESHOLD`, or `RERANK_THRESHOLD` with `--pipeline hybrid_rerank` |
+| `compare_runs.py` | Compares two saved runs (overall, by question type, rows whose outcome changed); reads run folders only |
 | `llm.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
 | `eval.py` | Runs retrieval-only or end-to-end evaluation, scores metrics, checks access, and saves run reports |
 
@@ -115,7 +117,7 @@ For agent runs, each trace event should expose returned `evidence_ids` or `doc_i
 
 Each chunk is a record with `chunk_id` (`"{doc_id}::{i:04d}"`), `doc_id`, `audience`, `text`, `start` and `end`. Keep `start` and `end`: the eval needs them to score hit@5.
 
-Hybrid search, a reranker and the agent (Days 2 and 3) replace what `retrieve()` does, chosen by the `PIPELINE` setting, so `answer()` doesn't change.
+Hybrid search + reranker (Day 2) and the agent (Day 3) replace what `retrieve()` does, chosen by the `PIPELINE` setting, so `answer()` doesn't change. In `hybrid_rerank` the filter runs first, BM25 is fitted per role on only the chunks that role may see, and `score` is the reranker's score, so `answer()` compares it with `RERANK_THRESHOLD` instead of `THRESHOLD`. Run the eval on it with `python -m project.pipeline.run_eval --pipeline hybrid_rerank`.
 
 ## Evaluation harness
 

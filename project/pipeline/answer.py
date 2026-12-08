@@ -1,7 +1,8 @@
 """answer(question, role): the one function the eval and the UI call.
 
-Steps: role-filtered search -> threshold (below it: "I don't know", no LLM call)
--> one LLM call -> citation check (no valid citation or bad JSON: "I don't know").
+Steps: role-filtered search (dense, or hybrid + reranker, by PIPELINE) -> threshold
+(below it: "I don't know", no LLM call) -> one LLM call -> citation check
+(no valid citation or bad JSON: "I don't know").
 """
 
 from __future__ import annotations
@@ -9,9 +10,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from project.config import IDK_ANSWER, THRESHOLD, USE_REAL_LLM
+from project.config import IDK_ANSWER, USE_REAL_LLM
 from project.pipeline.llm import build_grounded_prompt, call_real_llm, parse_grounded_response
-from project.pipeline.search import retrieve
+from project.pipeline.search import retrieve, score_cutoff
 
 
 def fake_llm_reply(passages: list[str]) -> str:
@@ -47,7 +48,8 @@ def answer(question: str, role: str, *, use_threshold: bool = True) -> dict[str,
         "dropped": [],  # source numbers the LLM cited that match no retrieved passage
         "trace": [],  # empty in the baseline; the Day 3 agent records its steps here
     }
-    if not hits or (use_threshold and result["top_score"] < THRESHOLD):
+    # score_cutoff(): THRESHOLD, or RERANK_THRESHOLD in hybrid
+    if not hits or (use_threshold and result["top_score"] < score_cutoff()):
         return result  # nothing relevant enough: skip the LLM
 
     passages = [h["text"] for h in hits]

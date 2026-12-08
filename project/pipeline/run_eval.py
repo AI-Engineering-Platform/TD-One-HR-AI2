@@ -3,6 +3,7 @@
     python -m project.pipeline.run_eval                     # Stage 1 test half, graded
     python -m project.pipeline.run_eval --rows day1         # the 15 Day 1 rows
     python -m project.pipeline.run_eval --no-judge          # skip the grader
+    python -m project.pipeline.run_eval --pipeline hybrid_rerank   # hybrid + reranker
     python -m project.pipeline.run_eval --rows stage1-tune  # the tuning half
     python -m project.pipeline.run_eval --no-threshold      # every question to the LLM
 
@@ -76,16 +77,16 @@ def judge_cost_usd(records: Sequence[Mapping[str, Any]], model: str) -> float | 
 
 def main() -> None:
     """Load the rows, evaluate the configured pipeline, and save a run folder."""
+    from project import config  # noqa: PLC0415
     from project.config import (  # noqa: PLC0415
         CORPUS_DIR,
         EMBED_MODEL,
         GOLD_SET_PATH,
         JUDGE_MODEL,
         LLM_MODEL,
-        PIPELINE,
+        PIPELINES,
         RUNS_DIR,
         SPEND_LIMIT_USD,
-        THRESHOLD,
         TOP_K,
         USE_REAL_LLM,
     )
@@ -99,13 +100,17 @@ def main() -> None:
         sha256_file,
     )
     from project.pipeline.index import get_index, load_register  # noqa: PLC0415
+    from project.pipeline.search import score_cutoff  # noqa: PLC0415
     from project.pipeline.stage1 import load_split  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--rows", choices=["stage1-test", "stage1-tune", "day1"], default="stage1-test")
     parser.add_argument("--no-judge", action="store_true", help="skip the paid grader")
+    parser.add_argument("--pipeline", choices=PIPELINES, default=config.PIPELINE)
     parser.add_argument("--no-threshold", action="store_true", help="send every question to the LLM (comparison only)")
     args = parser.parse_args()
+    config.PIPELINE = args.pipeline  # retrieve() and answer() read it at call time
+    pipeline = args.pipeline
     use_judge = not args.no_judge
     if use_judge and not USE_REAL_LLM:
         parser.error("grading fake answers wastes money: set USE_REAL_LLM = True or pass --no-judge")
@@ -129,7 +134,7 @@ def main() -> None:
             register,
             mode="end_to_end",
             k=TOP_K,
-            pipeline=PIPELINE,
+            pipeline=pipeline,
             max_tool_calls=max_tool_calls,
             judge=judge_with_llm if use_judge else None,
         )
@@ -147,7 +152,7 @@ def main() -> None:
 
     indexed_doc_ids = sorted({chunk["doc_id"] for chunk in index.chunks})
     setup = {
-        "pipeline": PIPELINE,
+        "pipeline": pipeline,
         "mode": mode,
         "k": TOP_K,
         "dataset_sha256": sha256_file(GOLD_SET_PATH),
@@ -164,8 +169,18 @@ def main() -> None:
         "embedding_model": EMBED_MODEL,
         "llm_model": LLM_MODEL,
         "use_real_llm": USE_REAL_LLM,
-        "threshold": None if args.no_threshold else THRESHOLD,
+        # THRESHOLD, or RERANK_THRESHOLD for hybrid_rerank; None when the run skips it
+        "threshold": None if args.no_threshold else score_cutoff(),
     }
+    if pipeline == "hybrid_rerank":
+        setup["hybrid"] = {
+            "rrf_k": config.RRF_K,
+            "dense_weight": config.DENSE_WEIGHT,
+            "bm25_weight": config.BM25_WEIGHT,
+            "fusion_depth": config.FUSION_DEPTH,
+            "rerank_model": config.RERANK_MODEL,
+            "rerank_candidates": config.RERANK_CANDIDATES,
+        }
     run_dir = save_run(records, summary, RUNS_DIR, setup=setup)
     print(f"Evaluation run saved to: {run_dir}")
     if judge_usd is not None:
