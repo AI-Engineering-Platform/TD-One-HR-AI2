@@ -371,6 +371,24 @@ def _failed_record(row: Mapping[str, Any], role: str, expected: str, k: int, bud
     }
 
 
+def _keep_usage_of_failed(record: dict[str, Any], question_usage: Any, llm_model: str | None) -> None:
+    """Keep the calls and tokens a question spent before it failed: they still cost.
+
+    The meter records each model call when it returns, so the calls made before the
+    error are there. With no call metered the counts stay unknown (None).
+    """
+    if question_usage is None or not question_usage.calls:
+        return
+    record["llm_calls"] = question_usage.calls
+    if question_usage.calls_missing_usage:
+        return
+    usage = (question_usage.prompt_tokens, question_usage.completion_tokens)
+    record["system_input_tokens"], record["system_output_tokens"] = usage
+    record["system_tokens"] = sum(usage)
+    record["system_usage_missing"] = False
+    record["system_cost_usd"] = _llm_cost_usd(llm_model, usage)
+
+
 def evaluate(
     rows: Sequence[Mapping[str, Any]],
     runner: Runner,
@@ -416,6 +434,7 @@ def evaluate(
             except Exception as exc:
                 failed = _failed_record(filtered, role, expected, k, max_tool_calls, exc)
                 failed["latency_seconds"] = time.perf_counter() - started
+                _keep_usage_of_failed(failed, system_meter.per_question().get(source["query_id"]), llm_model)
                 if single_search or mode == "retrieval":
                     failed["retrieval_calls"], failed["tool_calls"] = 1, 0
                 if expected == "ANSWER":
@@ -596,6 +615,7 @@ def summarize(records: Sequence[Mapping[str, Any]], k: int, mode: RunMode) -> di
         "precision_at_k": mean_metric("precision_at_k"),
         "mrr_at_k": mean_metric("mrr_at_k"),
         "fact_recall_at_k": mean_metric("fact_recall_at_k"),
+        "all_facts_at_k": _all_facts_rate(scored),
     }
 
     statuses = [row for row in records if row["actual_status"] is not None]
@@ -660,6 +680,11 @@ def summarize(records: Sequence[Mapping[str, Any]], k: int, mode: RunMode) -> di
             "questions": len(rows_of_kind),
             "rate_at_k": _mean(row["retrieval_scores"]["rate_at_k"] for row in items),
             "mrr_at_k": _mean(row["retrieval_scores"]["mrr_at_k"] for row in items),
+            "fact_recall_at_k": _mean(
+                row["retrieval_scores"]["fact_recall_at_k"] for row in items
+                if row["retrieval_scores"].get("fact_recall_at_k") is not None
+            ),
+            "all_facts_at_k": _all_facts_rate(items),
             **_cost_summary(rows_of_kind),
         }
 
@@ -721,6 +746,19 @@ def summarize(records: Sequence[Mapping[str, Any]], k: int, mode: RunMode) -> di
     }
 
 
+def _all_facts_rate(scored: Sequence[Mapping[str, Any]]) -> float | None:
+    """Share of questions whose top k holds every required fact (fact recall 1.0).
+
+    A multi-hop question missing one fact can't be answered, which a mean fact
+    recall hides. Questions without fact groups are left out.
+    """
+    recalls = [
+        row["retrieval_scores"]["fact_recall_at_k"] for row in scored
+        if row["retrieval_scores"].get("fact_recall_at_k") is not None
+    ]
+    return _divide(sum(recall == 1 for recall in recalls), len(recalls))
+
+
 def _cost_summary(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Average model calls, searches, tokens, seconds and dollars per question."""
     def present(key: str) -> list[Any]:
@@ -728,6 +766,13 @@ def _cost_summary(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
     costs = present("system_cost_usd")
     latency = [row["latency_seconds"] for row in records]
+    # Only the agent has a budget (max_tool_calls > 0); a question that used all of
+    # it may have stopped before it found everything, so the budget may be too low.
+    budgeted = [
+        row for row in records
+        if row.get("max_tool_calls") and row.get("tool_calls") is not None
+    ]
+    reached = sum(row["tool_calls"] >= row["max_tool_calls"] for row in budgeted)
     return {
         "average_llm_calls": _mean(present("llm_calls")),
         "average_searches": _mean(present("retrieval_calls")),
@@ -735,6 +780,8 @@ def _cost_summary(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "latency_p50": statistics.median(latency) if latency else None,
         "average_cost_usd": _mean(costs),
         "total_cost_usd": sum(costs) if costs and len(costs) == len(records) else None,
+        "call_budget_reached_count": reached if budgeted else None,
+        "call_budget_reached_rate": _divide(reached, len(budgeted)),
     }
 
 
@@ -856,6 +903,7 @@ def _differences(current: Mapping[str, Any], baseline: Mapping[str, Any]) -> dic
     paths = (
         ("retrieval", "rate_at_k"), ("retrieval", "recall_at_k"),
         ("retrieval", "precision_at_k"), ("retrieval", "mrr_at_k"),
+        ("retrieval", "fact_recall_at_k"), ("retrieval", "all_facts_at_k"),
         ("reliability", "abstention_rate"), ("reliability", "correct_abstention_rate"),
         ("reliability", "false_abstention_rate"),
         ("efficiency", "latency_p50_seconds"), ("efficiency", "latency_p95_seconds"),
@@ -880,12 +928,14 @@ def _summary_text(summary: Mapping[str, Any]) -> str:
         f"Mode: {summary['mode']} (K={summary['k']})",
         f"Questions: {summary['question_count']}; failed: {summary['failed_count']}; non-applicable: {summary['not_applicable_count']}",
         f"Rate@K: {retrieval['rate_at_k']}; Recall@K: {retrieval['recall_at_k']}; Precision@K: {retrieval['precision_at_k']}; MRR@K: {retrieval['mrr_at_k']}",
+        f"Fact recall@K: {retrieval['fact_recall_at_k']}; all facts@K: {retrieval.get('all_facts_at_k')}",
         f"Reliability: {summary['reliability']}",
         f"Security pass: {security['pass']}; access violations: {security['access_violation_count']}; answer leaks: {security['answer_leak_execution_count']}; budget violations: {security['call_budget_violation_count']}",
         f"Latency P50/P95 (s): {efficiency['latency_p50_seconds']} / {efficiency['latency_p95_seconds']}",
         f"Average system tokens: {efficiency['average_system_tokens']}; retrieval calls: {efficiency['average_retrieval_calls']}",
         f"Per question: LLM calls {efficiency.get('average_llm_calls')}; searches {efficiency.get('average_searches')}; "
         f"LLM cost (USD) average {efficiency.get('average_cost_usd')}, total {efficiency.get('total_cost_usd')}",
+        f"Call budget reached: {efficiency.get('call_budget_reached_count')} (rate {efficiency.get('call_budget_reached_rate')})",
         f"Judge metrics: {summary['llm_judged']}",
     ]
     for kind, values in (summary.get("by_kind") or {}).items():

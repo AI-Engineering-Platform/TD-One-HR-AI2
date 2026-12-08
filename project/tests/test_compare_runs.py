@@ -20,6 +20,7 @@ def _row(expected, actual, top_score=0.9, correctness=None):
         (_row("ANSWER", "ANSWER", correctness=1.0), "correct"),
         (_row("ANSWER", "ANSWER", correctness=0.5), "partial"),
         (_row("ANSWER", "ANSWER", correctness=0.0), "wrong"),
+        (_row("ANSWER", "ANSWER"), "not graded"),
         (_row("ANSWER", "ABSTAIN", top_score=0.5), "refused (cutoff)"),
         (_row("ANSWER", "ABSTAIN", top_score=0.9), "refused (LLM)"),
         (_row("ABSTAIN", "ABSTAIN", top_score=0.5), "declined (cutoff)"),
@@ -54,3 +55,22 @@ def test_cost_averages_skip_runs_saved_before_the_cost_columns():
 def test_a_run_without_threshold_names_every_refusal_the_llms() -> None:
     assert outcome(_row("ANSWER", "ABSTAIN", top_score=0.5), cutoff=None) == "refused (LLM)"
     assert outcome(_row("ABSTAIN", "ABSTAIN", top_score=0.5), cutoff=None) == "declined (LLM)"
+
+
+def _scored(correctness=None, fact_recall=None):
+    scores = {"rate_at_k": 1.0, "fact_recall_at_k": fact_recall}
+    return _row("ANSWER", "ANSWER", correctness=correctness) | {
+        "retrieval_scores": json.dumps(scores), "context_leaks": "[]", "answer_leaks": "[]"
+    }
+
+
+def test_answers_without_a_grade_are_counted_apart_from_wrong_ones() -> None:
+    t = tally([_scored(1.0), _scored(0.0), _scored(None), _scored(None)], cutoff=0.5)
+    assert _cell(t, "correct") == "1/4 (2 not graded)"
+
+
+def test_fact_recall_cells_give_the_mean_and_the_rows_with_every_fact() -> None:
+    rows = [_scored(1.0, fact_recall=1.0), _scored(1.0, fact_recall=0.5), _scored(1.0, fact_recall=None)]
+    t = tally(rows, cutoff=0.5)
+    assert (_cell(t, "fact_recall"), _cell(t, "all_facts")) == ("75%", "1/2")
+    assert _cell(tally([_scored(1.0)], cutoff=0.5), "fact_recall") == "–"

@@ -2,8 +2,10 @@
 
 It reads only the run folders (per_question.csv, summary.json, setup.json), never the
 pipeline, so it works for any two runs on the same rows. A row counts as answered
-correctly when the grader gives answer_correctness 1.0 (0.5 is "partial"). A refusal
-counts as "by cutoff" when the top score is under the run's cutoff (no LLM call).
+correctly when the grader gives answer_correctness 1.0 (0.5 is "partial", 0 "wrong");
+an answer with no grade (run with --no-judge, or the grader failed) is "not graded".
+A refusal counts as "by cutoff" when the top score is under the run's cutoff (no LLM
+call). Fact recall is the share of a question's required facts in the top 5.
 
 Run:  python -m project.pipeline.compare_runs RUN_A RUN_B      # prints Markdown
 """
@@ -55,7 +57,7 @@ def outcome(row: Mapping[str, str], cutoff: float | None) -> str:
             return "refused (cutoff)" if by_cutoff else "refused (LLM)"
         judge = json.loads(row["judge"]) if row.get("judge") else {}
         score = judge.get("answer_correctness")
-        return {1.0: "correct", 0.5: "partial"}.get(score, "wrong")
+        return {1.0: "correct", 0.5: "partial", 0.0: "wrong"}.get(score, "not graded")
     if actual == "ANSWER":
         return "answered (should decline)"
     by_cutoff = cutoff is not None and float(row["top_score"] or 0) < cutoff
@@ -73,6 +75,12 @@ def hit(row: Mapping[str, str]) -> bool | None:
     return None if rate is None else rate > 0
 
 
+def fact_recall(row: Mapping[str, str]) -> float | None:
+    """Return the share of required facts in the top k (None if the row has none)."""
+    scores = json.loads(row["retrieval_scores"]) if row.get("retrieval_scores") else {}
+    return scores.get("fact_recall_at_k")
+
+
 def leaks(row: Mapping[str, str]) -> int:
     """Count the context and answer leaks of one row."""
     return len(json.loads(row["context_leaks"] or "[]")) + len(json.loads(row["answer_leaks"] or "[]"))
@@ -88,17 +96,22 @@ def tally(rows: Sequence[Mapping[str, str]], cutoff: float) -> dict[str, Any]:
     """Count outcomes, hits and leaks over some rows, and average their cost."""
     outcomes = [outcome(r, cutoff) for r in rows]
     hits = [h for h in (hit(r) for r in rows) if h is not None]
+    recalls = [f for f in (fact_recall(r) for r in rows) if f is not None]
     answerable = sum(r["expected_status"] == "ANSWER" for r in rows)
     return {
         "rows": len(rows),
         "answerable": answerable,
         "correct": outcomes.count("correct"),
         "partial": outcomes.count("partial"),
+        "not_graded": outcomes.count("not graded"),
         "declined": sum(o.startswith("declined") for o in outcomes),
         "declined_by_cutoff": outcomes.count("declined (cutoff)"),
         "abstain": len(rows) - answerable,
         "hits": sum(hits),
         "hit_rows": len(hits),
+        "fact_recall": sum(recalls) / len(recalls) if recalls else None,
+        "all_facts": sum(f == 1 for f in recalls),
+        "fact_rows": len(recalls),
         "leaks": sum(leaks(r) for r in rows),
         "llm_calls": _average(rows, "llm_calls"),
         "searches": _average(rows, "retrieval_calls"),
@@ -110,16 +123,27 @@ def tally(rows: Sequence[Mapping[str, str]], cutoff: float) -> dict[str, Any]:
 
 def _cell(t: Mapping[str, Any], key: str) -> str:
     if key == "correct":
-        partial = f" (+{t['partial']} partial)" if t["partial"] else ""
-        return f"{t['correct']}/{t['answerable']}{partial}" if t["answerable"] else "–"
+        notes = [f"+{t['partial']} partial"] * bool(t["partial"])
+        notes += [f"{t['not_graded']} not graded"] * bool(t["not_graded"])
+        extra = f" ({', '.join(notes)})" if notes else ""
+        return f"{t['correct']}/{t['answerable']}{extra}" if t["answerable"] else "–"
     if key == "declined":
         cut = f" ({t['declined_by_cutoff']} by cutoff)" if t["declined"] else ""
         return f"{t['declined']}/{t['abstain']}{cut}" if t["abstain"] else "–"
     if key == "hits":
         return f"{t['hits']}/{t['hit_rows']}" if t["hit_rows"] else "–"
+    if key in ("fact_recall", "all_facts"):
+        return _fact_cell(t, key)
     if key in COST_FORMATS:
         return "–" if t[key] is None else COST_FORMATS[key].format(t[key])
     return str(t[key])
+
+
+def _fact_cell(t: Mapping[str, Any], key: str) -> str:
+    """Mean fact recall as a percentage, or rows with every fact as a count."""
+    if key == "fact_recall":
+        return "–" if t["fact_recall"] is None else f"{t['fact_recall']:.0%}"
+    return f"{t['all_facts']}/{t['fact_rows']}" if t["fact_rows"] else "–"
 
 
 COST_FORMATS = {
@@ -180,6 +204,8 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
         ("correct", "Answered correctly"),
         ("declined", "No-answer rows declined"),
         ("hits", "Gold evidence in top 5"),
+        ("fact_recall", "Fact recall in top 5 (mean)"),
+        ("all_facts", "All required facts in top 5"),
         ("leaks", "Leaks (context + answer)"),
     ):
         lines.append(f"| {name} | {_cell(ta, key)} | {_cell(tb, key)} |")
@@ -193,10 +219,11 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
 
     lines += [
         "",
-        "By question type (answered correctly / declined):",
+        "By question type (answered correctly / declined / fact recall in top 5):",
         "",
-        f"| Type | Rows | Correct, {label_a} | Correct, {label_b} | Declined, {label_a} | Declined, {label_b} |",
-        "|---|---|---|---|---|---|",
+        f"| Type | Rows | Correct, {label_a} | Correct, {label_b} | Declined, {label_a} | Declined, {label_b} "
+        f"| Fact recall, {label_a} | Fact recall, {label_b} |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for kind in TYPES:
         ra = [r for r in a["rows"] if type_of[r["query_id"]] == kind]
@@ -204,7 +231,7 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
         if not ra:
             continue
         xa, xb = tally(ra, cut_a), tally(rb, cut_b)
-        cells = [_cell(x, key) for key in ("correct", "declined") for x in (xa, xb)]
+        cells = [_cell(x, key) for key in ("correct", "declined", "fact_recall") for x in (xa, xb)]
         lines.append(f"| {kind} | {len(ra)} | " + " | ".join(cells) + " |")
 
     lines += _cost_by_type(a, b, type_of)
