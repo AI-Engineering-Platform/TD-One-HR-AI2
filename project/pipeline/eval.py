@@ -11,6 +11,7 @@ import csv
 import hashlib
 import json
 import math
+import re
 import statistics
 import time
 import uuid
@@ -304,6 +305,17 @@ def _strip_code_fence(text: str) -> str:
     return text.strip()
 
 
+def _judge_json(text: str) -> str:
+    """Return the JSON in the grader's reply.
+
+    The grader is told to return JSON only, but sometimes writes its reasoning first
+    and ends with the JSON in a ```json block. Take the last fenced block then;
+    otherwise the reply itself, without a code fence.
+    """
+    blocks = re.findall(r"```(?:json)?\s*\n(.*?)```", text, flags=re.DOTALL)
+    return blocks[-1].strip() if blocks else _strip_code_fence(text)
+
+
 def judge_with_llm(payload: Mapping[str, Any]) -> Mapping[str, Any]:
     """Grade one answer with JUDGE_MODEL (a different model from the one answering)."""
     from project.config import JUDGE_MAX_TOKENS, JUDGE_MODEL  # noqa: PLC0415
@@ -319,7 +331,7 @@ def judge_with_llm(payload: Mapping[str, Any]) -> Mapping[str, Any]:
         f"DATA: {json.dumps(payload, ensure_ascii=True)}"
     )
     reply = call_real_llm(prompt, model=JUDGE_MODEL, max_tokens=JUDGE_MAX_TOKENS)
-    result = json.loads(_strip_code_fence(reply))
+    result = json.loads(_judge_json(reply))
     if not isinstance(result, dict):
         raise ValueError("judge response must be a JSON object")
     return _judgment(result)

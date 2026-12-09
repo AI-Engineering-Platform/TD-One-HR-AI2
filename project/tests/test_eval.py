@@ -378,3 +378,21 @@ def test_reference_price_prices_each_questions_tokens_and_a_refusal_at_zero() ->
     records, summary = evaluate(rows, refuse, chunks, register, reference_price=price)
     assert records[0]["reference_cost_usd"] == 0.0
     assert summary["efficiency"]["total_reference_cost_usd"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        '{"a": 1}',
+        '```json\n{"a": 1}\n```',
+        'Claims: 3 of 3 supported.\n\n```json\n{\n  "a": 1\n}\n```',
+        'Draft:\n```json\n{"a": 0}\n```\nCorrected:\n```\n{"a": 1}\n```',
+    ],
+)
+def test_judge_json_reads_the_last_block_after_the_graders_reasoning(reply: str) -> None:
+    """A reply with reasoning before the JSON block is graded, not dropped."""
+    import json  # noqa: PLC0415
+
+    from project.pipeline.eval import _judge_json  # noqa: PLC0415
+
+    assert json.loads(_judge_json(reply)) == {"a": 1}
