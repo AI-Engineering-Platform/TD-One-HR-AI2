@@ -74,3 +74,37 @@ def test_fact_recall_cells_give_the_mean_and_the_rows_with_every_fact() -> None:
     t = tally(rows, cutoff=0.5)
     assert (_cell(t, "fact_recall"), _cell(t, "all_facts")) == ("75%", "1/2")
     assert _cell(tally([_scored(1.0)], cutoff=0.5), "fact_recall") == "–"
+
+
+def _run(name, rows, sections):
+    eff = {"latency_p50_seconds": 1.0, "latency_p95_seconds": 2.0}
+    by_section = {key: {"efficiency": eff} for key in set(sections.values())}
+    return {
+        "name": name,
+        "rows": rows,
+        "summary": {"efficiency": eff, "by_section": by_section},
+        "setup": {"pipeline": name, "threshold": 0.5, "judge_model": "j", "sections": sections},
+    }
+
+
+def test_runs_with_sections_are_reported_per_section_main_test_first():
+    from project.pipeline.compare_runs import compare  # noqa: PLC0415
+
+    rows = [_scored(1.0) | {"query_id": "u"}, _scored(0.0) | {"query_id": "t"}]
+    sections = {"u": "tuning", "t": "main_test"}
+    text = compare(_run("a", rows, sections), _run("b", rows, sections), {"u": "answerable", "t": "answerable"})
+
+    main, tuning = text.index("### Main test (1 questions)"), text.index("### Tuning set (1 questions)")
+    assert main < tuning
+    # The Main test block counts only its own row: 0/1, not the tuning row's 1/1.
+    assert "| Answered correctly | 0/1 | 0/1 |" in text[main:tuning]
+    assert "| Answered correctly | 1/1 | 1/1 |" in text[tuning:]
+    assert "| Answered correctly | 1/2 |" not in text
+
+
+def test_runs_with_different_sections_are_refused():
+    from project.pipeline.compare_runs import compare  # noqa: PLC0415
+
+    rows = [_scored(1.0) | {"query_id": "u"}]
+    with pytest.raises(ValueError, match="different sections"):
+        compare(_run("a", rows, {"u": "tuning"}), _run("b", rows, {"u": "main_test"}), {"u": "answerable"})

@@ -18,3 +18,17 @@ loads the index and permission register, calls `answer()` through the shared
 evaluator, and saves a uniquely named report folder under `runs/`. The
 `USE_REAL_LLM` setting in `project/config.py` determines whether the real LLM or
 the configured fake LLM is used.
+
+## Run on all 83 rows, by section
+
+`python -m project.pipeline.run_eval --rows all` runs every gold row. Each row's section is saved in `setup.json`, and `summary.json` gets a `by_section` summary for each. `compare_runs` reports each section separately, with no all-rows total:
+
+| Section | Rows | Source |
+| --- | --- | --- |
+| Main test | 32 | `stage1_split.json` "test". The headline: neither version was tuned on it |
+| Multi-document | 11 | `stage3_rows.json` "rows" |
+| Tuning set | 33 | `stage1_split.json` "tune". Cutoffs were picked on it, so it is never part of the headline |
+| Old and draft policies | 3 | `stage3_rows.json` "moved_to_stage2" |
+| French | 4 | gold rows tagged `french` or `cross_lingual` |
+
+The run stops if a row is in two sections or in none.

@@ -746,6 +746,24 @@ def summarize(records: Sequence[Mapping[str, Any]], k: int, mode: RunMode) -> di
     }
 
 
+def summarize_by_section(
+    records: Sequence[Mapping[str, Any]], section_of: Mapping[str, str], k: int, mode: RunMode
+) -> dict[str, dict[str, Any]]:
+    """Summarize each section of an all-rows run on its own, in report order.
+
+    Keeps the tuning set out of the Main test numbers (see pipeline/sections.py).
+    A section with no records in the run is left out.
+    """
+    from project.pipeline.sections import SECTIONS  # noqa: PLC0415
+
+    result = {}
+    for key, label in SECTIONS:
+        rows = [row for row in records if section_of[row["query_id"]] == key]
+        if rows:
+            result[key] = {"label": label, **summarize(rows, k, mode)}
+    return result
+
+
 def _all_facts_rate(scored: Sequence[Mapping[str, Any]]) -> float | None:
     """Share of questions whose top k holds every required fact (fact recall 1.0).
 
@@ -923,6 +941,19 @@ def _differences(current: Mapping[str, Any], baseline: Mapping[str, Any]) -> dic
 
 
 def _summary_text(summary: Mapping[str, Any]) -> str:
+    sections = summary.get("by_section")
+    if not sections:
+        return _summary_lines(summary)
+    # An all-rows run: each section on its own, Main test first. The all-rows totals
+    # come last and are labelled, because they include the tuning set.
+    parts = [f"== {values['label']} ({values['question_count']} questions) ==\n{_summary_lines(values)}"
+             for values in sections.values()]
+    parts.append(f"== All rows ({summary['question_count']}; includes the tuning set, not a headline) ==\n"
+                 f"{_summary_lines(summary)}")
+    return "\n".join(parts)
+
+
+def _summary_lines(summary: Mapping[str, Any]) -> str:
     retrieval, security, efficiency = summary["retrieval"], summary["security"], summary["efficiency"]
     lines = [
         f"Mode: {summary['mode']} (K={summary['k']})",

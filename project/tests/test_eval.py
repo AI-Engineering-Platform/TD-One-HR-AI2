@@ -334,3 +334,26 @@ def test_single_search_pipelines_have_no_call_budget_to_reach() -> None:
     _, summary = evaluate(rows, answer, chunks, register)
     assert summary["efficiency"]["call_budget_reached_count"] is None
     assert summary["efficiency"]["call_budget_reached_rate"] is None
+
+
+def test_each_section_is_summarized_on_its_own_in_report_order() -> None:
+    """A tuning-set hit doesn't raise the Main test's score; order follows SECTIONS."""
+    pytest.importorskip("aieng.advanced_rag.metering")
+    from project.pipeline.eval import summarize_by_section  # noqa: PLC0415
+
+    rows = [_row("tune", "public.md", "Employees"), _row("test", "public.md", "Employees")]
+    chunks = [{"chunk_id": "public.md::0000", "doc_id": "public.md", "start": 0, "end": 50, "text": "public"}]
+    retrieved = {"Question tune?": ["public.md::0000"], "Question test?": []}
+
+    def answer(question: str, _role: str) -> dict[str, Any]:
+        return {"retrieved_ids": retrieved[question], "status": "idk", "answer": "", "citations": [],
+                "llm_called": False, "trace": []}
+
+    records, _ = evaluate(rows, answer, chunks, {"public.md": {"audience": "Employees"}})
+    sections = summarize_by_section(records, {"tune": "tuning", "test": "main_test"}, 5, "end_to_end")
+
+    assert list(sections) == ["main_test", "tuning"]
+    assert sections["main_test"]["label"] == "Main test"
+    assert sections["main_test"]["question_count"] == 1
+    assert sections["main_test"]["retrieval"]["rate_at_k"] == 0.0
+    assert sections["tuning"]["retrieval"]["rate_at_k"] == 1.0

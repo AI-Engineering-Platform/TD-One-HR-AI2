@@ -9,6 +9,7 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 | `answer.py` | `answer(question, role)`: threshold, one LLM call, citation check |
 | `threshold.py` | Picks the "I don't know" cutoff on the Stage 1 tuning half: `THRESHOLD`, or `RERANK_THRESHOLD` with `--pipeline hybrid_rerank` |
 | `compare_runs.py` | Compares two saved runs (overall, by question type, rows whose outcome changed); reads run folders only |
+| `sections.py` | Splits the 83 gold rows into the sections an all-rows run (`run_eval --rows all`) reports separately: Main test, Multi-document, Tuning set, Old and draft policies, French |
 | `llm.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
 | `eval.py` | Runs retrieval-only or end-to-end evaluation, scores metrics, checks access, and saves run reports |
 

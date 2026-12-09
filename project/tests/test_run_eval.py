@@ -67,3 +67,18 @@ def test_split_query_ids_rejects_overlap_and_unknown_sets() -> None:
         split_query_ids("day3", ["hr-1"], ["hr-1"])
     with pytest.raises(ValueError, match="not a saved row set"):
         split_query_ids("day1", ["hr-1"], [])
+
+
+def test_all_rows_come_ordered_by_section_main_test_first() -> None:
+    """The all-rows run holds every gold row once, the 32 Main test rows first."""
+    from project.config import GOLD_SET_PATH  # noqa: PLC0415
+    from project.pipeline.eval import load_dataset  # noqa: PLC0415
+    from project.pipeline.run_eval import select_rows  # noqa: PLC0415
+    from project.pipeline.stage1 import load_split  # noqa: PLC0415
+
+    dataset = load_dataset(GOLD_SET_PATH)
+    rows = select_rows(dataset, "all")
+    ids = [row["query_id"] for row in rows]
+    assert sorted(ids) == sorted(row["query_id"] for row in dataset)
+    assert len(set(ids)) == 83
+    assert set(ids[:32]) == set(load_split()["test"])
