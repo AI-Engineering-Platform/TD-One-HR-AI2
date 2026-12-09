@@ -121,6 +121,7 @@ def tally(rows: Sequence[Mapping[str, str]], cutoff: float) -> dict[str, Any]:
         "tokens": _average(rows, "system_tokens"),
         "seconds": _average(rows, "latency_seconds"),
         "cost_usd": _average(rows, "system_cost_usd"),
+        "reference_cost_usd": _average(rows, "reference_cost_usd"),
     }
 
 
@@ -155,13 +156,15 @@ COST_FORMATS = {
     "tokens": "{:,.0f}",
     "seconds": "{:.1f} s",
     "cost_usd": "${:.4f}",
+    "reference_cost_usd": "${:.4f}",
 }
 COST_ROWS = (
     ("llm_calls", "LLM calls per question"),
     ("searches", "Searches per question"),
     ("tokens", "Tokens per question"),
     ("seconds", "Seconds per question (mean)"),
-    ("cost_usd", "LLM cost per question"),
+    ("cost_usd", "LLM cost per question (actual)"),
+    ("reference_cost_usd", "LLM cost per question at the reference price"),
 )
 
 
@@ -207,6 +210,7 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
     cost_a, cost_b = a["setup"].get("judge_cost_usd_estimate"), b["setup"].get("judge_cost_usd_estimate")
     if cost_a is not None and cost_b is not None:
         lines.append(f"Grader cost for the whole run: ${cost_a:.2f} ({label_a}), ${cost_b:.2f} ({label_b}).")
+    lines += _reference_note(a["setup"].get("reference_price"), b["setup"].get("reference_price"))
     if not sections:
         lines += ["", *_block(a, b, type_of, a["summary"]["efficiency"], b["summary"]["efficiency"])]
         return "\n".join(lines)
@@ -223,6 +227,22 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
         eff_b = b["summary"]["by_section"][key]["efficiency"]
         lines += ["", f"### {label} ({len(part_a['rows'])} questions)", "", *_block(part_a, part_b, type_of, eff_a, eff_b)]
     return "\n".join(lines)
+
+
+def _reference_note(price_a: Mapping[str, Any] | None, price_b: Mapping[str, Any] | None) -> list[str]:
+    """Name the market reference price behind the reference cost rows.
+
+    A run saved before the reference price has none, and its cells show "–".
+    """
+    if price_a and price_b and price_a != price_b:
+        raise ValueError("the two runs used different reference prices, so their costs can't be compared")
+    price = price_a or price_b
+    if not price:
+        return []
+    return [
+        f"Reference price (not what we pay): {price['label']}, ${price['input_usd_per_million']} input"
+        f" / ${price['output_usd_per_million']} output per million tokens, checked {price['checked']}."
+    ]
 
 
 def _block(

@@ -225,6 +225,18 @@ def _llm_cost_usd(model: str | None, usage: tuple[int, int] | None) -> float | N
     return estimate_tokens(model, usage[0], usage[1])
 
 
+def _reference_cost_usd(record: Mapping[str, Any], price: Mapping[str, Any] | None) -> float | None:
+    """Price a question's tokens at a market reference price (USD per million tokens).
+
+    The package prices the answering model at $0 (we use it free through the Vector
+    proxy), so this shows what the same tokens would cost from a public host.
+    """
+    tokens_in, tokens_out = record.get("system_input_tokens"), record.get("system_output_tokens")
+    if price is None or tokens_in is None or tokens_out is None:
+        return None
+    return float(tokens_in * price["input_usd_per_million"] + tokens_out * price["output_usd_per_million"]) / 1e6
+
+
 def _doc_id(
     evidence_id: str, chunks: Mapping[str, Mapping[str, Any]], register: Mapping[str, Any]
 ) -> str | None:
@@ -401,6 +413,7 @@ def evaluate(
     max_tool_calls: int = 0,
     judge: Judge | None = None,
     llm_model: str | None = None,
+    reference_price: Mapping[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Run each case once and calculate deterministic metrics plus optional judge scores.
 
@@ -409,7 +422,8 @@ def evaluate(
     retrieval call and a tool call, held to ``max_tool_calls``) and
     ``{"type": "model_call", "input_tokens", "output_tokens"}`` per model call.
     ``llm_model``, when given, prices each question's tokens with the package's
-    price table.
+    price table. ``reference_price`` (config.REFERENCE_PRICE) also prices them at a
+    market price, as ``reference_cost_usd``.
     """
     single_search = pipeline != "agentic"
     if mode not in {"retrieval", "end_to_end"} or k <= 0 or max_tool_calls < 0:
@@ -593,6 +607,8 @@ def evaluate(
                     record["judge_input_tokens"] = question_usage.prompt_tokens
                     record["judge_output_tokens"] = question_usage.completion_tokens
 
+    for record in records:
+        record["reference_cost_usd"] = _reference_cost_usd(record, reference_price)
     return records, summarize(records, k, mode)
 
 
@@ -783,6 +799,7 @@ def _cost_summary(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         return [row.get(key) for row in records if row.get(key) is not None]
 
     costs = present("system_cost_usd")
+    reference = present("reference_cost_usd")
     latency = [row["latency_seconds"] for row in records]
     # Only the agent has a budget (max_tool_calls > 0); a question that used all of
     # it may have stopped before it found everything, so the budget may be too low.
@@ -798,6 +815,9 @@ def _cost_summary(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "latency_p50": statistics.median(latency) if latency else None,
         "average_cost_usd": _mean(costs),
         "total_cost_usd": sum(costs) if costs and len(costs) == len(records) else None,
+        # At config.REFERENCE_PRICE. Questions refused without an LLM call cost $0.
+        "average_reference_cost_usd": _mean(reference),
+        "total_reference_cost_usd": sum(reference) if reference and len(reference) == len(records) else None,
         "call_budget_reached_count": reached if budgeted else None,
         "call_budget_reached_rate": _divide(reached, len(budgeted)),
     }
@@ -889,7 +909,7 @@ def save_run(
         "retrieved_ids", "gold_chunk_ids", "final_context_ids", "top_score", "answer", "citations",
         "citation_count", "invalid_citations", "retrieval_scores", "latency_seconds",
         "system_tokens", "system_input_tokens", "system_output_tokens", "system_usage_missing",
-        "llm_calls", "system_cost_usd", "retrieval_calls", "tool_calls", "max_tool_calls",
+        "llm_calls", "system_cost_usd", "reference_cost_usd", "retrieval_calls", "tool_calls", "max_tool_calls",
         "access_violation", "context_leaks", "answer_leaks", "unknown_evidence_ids",
         "permission_checks", "judge", "judge_error", "error",
     ]
@@ -966,6 +986,8 @@ def _summary_lines(summary: Mapping[str, Any]) -> str:
         f"Average system tokens: {efficiency['average_system_tokens']}; retrieval calls: {efficiency['average_retrieval_calls']}",
         f"Per question: LLM calls {efficiency.get('average_llm_calls')}; searches {efficiency.get('average_searches')}; "
         f"LLM cost (USD) average {efficiency.get('average_cost_usd')}, total {efficiency.get('total_cost_usd')}",
+        f"Reference cost (USD, market price) average {efficiency.get('average_reference_cost_usd')}, "
+        f"total {efficiency.get('total_reference_cost_usd')}",
         f"Call budget reached: {efficiency.get('call_budget_reached_count')} (rate {efficiency.get('call_budget_reached_rate')})",
         f"Judge metrics: {summary['llm_judged']}",
     ]

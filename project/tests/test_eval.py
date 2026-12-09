@@ -357,3 +357,24 @@ def test_each_section_is_summarized_on_its_own_in_report_order() -> None:
     assert sections["main_test"]["question_count"] == 1
     assert sections["main_test"]["retrieval"]["rate_at_k"] == 0.0
     assert sections["tuning"]["retrieval"]["rate_at_k"] == 1.0
+
+
+def test_reference_price_prices_each_questions_tokens_and_a_refusal_at_zero() -> None:
+    """1,000 in and 100 out at $0.375 / $2.25 per million: $0.0006; no LLM call: $0."""
+    pytest.importorskip("aieng.advanced_rag.metering")
+    from project.pipeline.eval import _reference_cost_usd  # noqa: PLC0415
+
+    price = {"input_usd_per_million": 0.375, "output_usd_per_million": 2.25}
+    assert _reference_cost_usd({"system_input_tokens": 1000, "system_output_tokens": 100}, price) == pytest.approx(0.0006)
+    assert _reference_cost_usd({"system_input_tokens": None, "system_output_tokens": None}, price) is None
+    assert _reference_cost_usd({"system_input_tokens": 1000, "system_output_tokens": 100}, None) is None
+
+    rows, chunks, register = _one_answerable()
+
+    def refuse(_question: str, _role: str) -> dict[str, Any]:
+        return {"retrieved_ids": ["public.md::0000"], "status": "idk", "answer": "", "citations": [],
+                "llm_called": False, "trace": []}
+
+    records, summary = evaluate(rows, refuse, chunks, register, reference_price=price)
+    assert records[0]["reference_cost_usd"] == 0.0
+    assert summary["efficiency"]["total_reference_cost_usd"] == 0.0

@@ -137,6 +137,7 @@ def main() -> None:
         JUDGE_MODEL,
         LLM_MODEL,
         PIPELINES,
+        REFERENCE_PRICE,
         RUNS_DIR,
         SPEND_LIMIT_USD,
         TOP_K,
@@ -190,6 +191,7 @@ def main() -> None:
             max_tool_calls=max_tool_calls,
             judge=judge_with_llm if use_judge else None,
             llm_model=LLM_MODEL if USE_REAL_LLM else None,
+            reference_price=REFERENCE_PRICE if USE_REAL_LLM else None,
         )
 
     if use_judge:
@@ -221,6 +223,8 @@ def main() -> None:
         "judge_model": JUDGE_MODEL if use_judge else None,
         "judge_cost_usd_estimate": judge_usd,
         "llm_cost_usd_estimate": summary["efficiency"]["total_cost_usd"],
+        "reference_price": REFERENCE_PRICE if USE_REAL_LLM else None,
+        "reference_cost_usd_estimate": summary["efficiency"].get("total_reference_cost_usd"),
         "rows": args.rows,
         "query_ids": [row["query_id"] for row in rows],
         # Only in --rows all runs: each row's section, which compare_runs reports apart.
