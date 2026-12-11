@@ -2,6 +2,8 @@
 
     python -m project.pipeline.run_eval                     # Stage 1 test half, graded
     python -m project.pipeline.run_eval --rows day1         # the 15 Day 1 rows
+    python -m project.pipeline.run_eval --rows stage3       # the 11 Stage 3 rows
+    python -m project.pipeline.run_eval --rows day3         # Stage 3 + Stage 1 test
     python -m project.pipeline.run_eval --no-judge          # skip the grader
     python -m project.pipeline.run_eval --pipeline hybrid_rerank   # hybrid + reranker
     python -m project.pipeline.run_eval --rows stage1-tune  # the tuning half
@@ -66,6 +68,44 @@ def select_split_rows(rows: Sequence[Mapping[str, Any]], query_ids: Sequence[str
     return [by_id[query_id] for query_id in query_ids]
 
 
+ROW_SETS = ("stage1-test", "stage1-tune", "stage3", "day3", "day1")
+
+
+def split_query_ids(name: str, stage1_test: Sequence[str], stage3: Sequence[str]) -> list[str]:
+    """Return the query IDs of a saved row set, Stage 3 rows first in ``day3``.
+
+    ``day3`` is what Day 3 compares versions on: the Stage 3 rows show whether a
+    technique helps the questions it targets, and the Stage 1 test half shows whether
+    it costs answers, abstentions or leaks on the rest.
+    """
+    if name == "stage1-test":
+        ids = list(stage1_test)
+    elif name == "stage3":
+        ids = list(stage3)
+    elif name == "day3":
+        ids = [*stage3, *stage1_test]
+    else:
+        raise ValueError(f"not a saved row set: {name!r}")
+    duplicates = sorted({q for q in ids if ids.count(q) > 1})
+    if duplicates:
+        raise ValueError(f"row set {name!r} repeats rows: {duplicates}")
+    return ids
+
+
+def select_rows(rows: Sequence[Mapping[str, Any]], name: str) -> list[Mapping[str, Any]]:
+    """Select the gold rows of one saved row set in ``ROW_SETS``, in its order."""
+    from project.pipeline.stage1 import load_split  # noqa: PLC0415
+    from project.pipeline.stage3 import load_stage3_ids  # noqa: PLC0415
+
+    if name == "day1":
+        return select_day1_rows(rows)
+    split = load_split()
+    if name == "stage1-tune":
+        return select_split_rows(rows, split["tune"])
+    stage3_ids = load_stage3_ids() if name in ("stage3", "day3") else []
+    return select_split_rows(rows, split_query_ids(name, split["test"], stage3_ids))
+
+
 def judge_cost_usd(records: Sequence[Mapping[str, Any]], model: str) -> float | None:
     """Estimate the grader's dollars from the tokens each record reports."""
     from aieng.advanced_rag.spend import estimate_tokens  # noqa: PLC0415
@@ -103,10 +143,9 @@ def main() -> None:
     )
     from project.pipeline.index import get_index, load_register  # noqa: PLC0415
     from project.pipeline.search import score_cutoff  # noqa: PLC0415
-    from project.pipeline.stage1 import load_split  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--rows", choices=["stage1-test", "stage1-tune", "day1"], default="stage1-test")
+    parser.add_argument("--rows", choices=ROW_SETS, default="stage1-test")
     parser.add_argument("--no-judge", action="store_true", help="skip the paid grader")
     parser.add_argument("--pipeline", choices=PIPELINES, default=config.PIPELINE)
     parser.add_argument("--no-threshold", action="store_true", help="send every question to the LLM (comparison only)")
@@ -119,12 +158,11 @@ def main() -> None:
     if pipeline == "agentic" and args.no_threshold:
         parser.error("--no-threshold is not supported by the agentic pipeline")
 
+    # The agent's search cap is its tool-call budget; every other pipeline makes one
+    # search and no tool calls.
     max_tool_calls = AGENT_MAX_SEARCHES if pipeline == "agentic" else 0
     dataset = load_dataset(GOLD_SET_PATH)
-    if args.rows == "day1":
-        rows = select_day1_rows(dataset)
-    else:
-        rows = select_split_rows(dataset, load_split()[args.rows.removeprefix("stage1-")])
+    rows = select_rows(dataset, args.rows)
     runner = functools.partial(answer, use_threshold=False) if args.no_threshold else answer
     index = get_index()
     register = load_register()
@@ -140,6 +178,7 @@ def main() -> None:
             pipeline=pipeline,
             max_tool_calls=max_tool_calls,
             judge=judge_with_llm if use_judge else None,
+            llm_model=LLM_MODEL if USE_REAL_LLM else None,
         )
 
     if use_judge:
@@ -166,6 +205,7 @@ def main() -> None:
         "max_tool_calls": max_tool_calls,
         "judge_model": JUDGE_MODEL if use_judge else None,
         "judge_cost_usd_estimate": judge_usd,
+        "llm_cost_usd_estimate": summary["efficiency"]["total_cost_usd"],
         "rows": args.rows,
         "query_ids": [row["query_id"] for row in rows],
         "indexed_doc_ids": indexed_doc_ids,
