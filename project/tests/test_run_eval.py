@@ -76,6 +76,22 @@ def test_split_query_ids_rejects_overlap_and_unknown_sets() -> None:
         split_query_ids("day1", ["hr-1"], [])
 
 
+def test_all_rows_come_ordered_by_section_main_test_first() -> None:
+    """The all-rows run holds every row but the French ones once, the 32 Main test rows first."""
+    from project.config import GOLD_SET_PATH  # noqa: PLC0415
+    from project.pipeline.eval import load_dataset  # noqa: PLC0415
+    from project.pipeline.run_eval import select_rows  # noqa: PLC0415
+    from project.pipeline.stage1 import load_split  # noqa: PLC0415
+
+    dataset = load_dataset(GOLD_SET_PATH)
+    rows = select_rows(dataset, "all")
+    ids = [row["query_id"] for row in rows]
+    french = {"hr-036", "hr-037", "hr-038", "hr-039"}
+    assert sorted(ids) == sorted({row["query_id"] for row in dataset} - french)
+    assert len(ids) == 79
+    assert set(ids[:32]) == set(load_split()["test"])
+
+
 def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path) -> None:
     """The CLI's runtime pipeline selection reaches the agent and shared evaluator."""
     row = {

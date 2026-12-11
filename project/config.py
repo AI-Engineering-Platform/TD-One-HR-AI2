@@ -136,6 +136,19 @@ USE_REAL_LLM = False
 LLM_MODEL = "Qwen3_6-35B-A3B"  # through the Vector proxy (URL and key in .env)
 LLM_MAX_TOKENS = 512  # enough for a short answer plus the JSON around it
 LLM_TIMEOUT_SECONDS = 60  # a slower reply counts as a failure: answer() says "I don't know"
+# The package's price table prices LLM_MODEL at $0, which is what we pay through the
+# Vector proxy, so runs report that actual cost. To show what the agent's extra calls
+# would cost a team paying for the model, runs also price the same tokens at this
+# market reference price: the model maker's list price for the same model, the
+# highest published price, so it doesn't understate the cost. Labelled as a
+# reference wherever it is shown; never added to the actual cost.
+REFERENCE_PRICE = {
+    "label": "Alibaba Cloud Model Studio list price, qwen3.6-35b-a3b, international (Singapore)",
+    "input_usd_per_million": 0.375,
+    "output_usd_per_million": 2.25,
+    "source": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+    "checked": "2026-12-08",
+}
 
 # --- Grader ------------------------------------------------------------------------
 # The eval's answer grader (judge_with_llm) uses a different, stronger model than the
