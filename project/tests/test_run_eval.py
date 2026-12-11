@@ -77,7 +77,7 @@ def test_split_query_ids_rejects_overlap_and_unknown_sets() -> None:
 
 
 def test_all_rows_come_ordered_by_section_main_test_first() -> None:
-    """The all-rows run holds every gold row once, the 32 Main test rows first."""
+    """The all-rows run holds every row but the French ones once, the 32 Main test rows first."""
     from project.config import GOLD_SET_PATH  # noqa: PLC0415
     from project.pipeline.eval import load_dataset  # noqa: PLC0415
     from project.pipeline.run_eval import select_rows  # noqa: PLC0415
@@ -86,8 +86,9 @@ def test_all_rows_come_ordered_by_section_main_test_first() -> None:
     dataset = load_dataset(GOLD_SET_PATH)
     rows = select_rows(dataset, "all")
     ids = [row["query_id"] for row in rows]
-    assert sorted(ids) == sorted(row["query_id"] for row in dataset)
-    assert len(set(ids)) == 83
+    french = {"hr-036", "hr-037", "hr-038", "hr-039"}
+    assert sorted(ids) == sorted({row["query_id"] for row in dataset} - french)
+    assert len(ids) == 79
     assert set(ids[:32]) == set(load_split()["test"])
 
 

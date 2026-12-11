@@ -7,8 +7,8 @@ an answer with no grade (run with --no-judge, or the grader failed) is "not grad
 A refusal counts as "by cutoff" when the top score is under the run's cutoff (no LLM
 call). Fact recall is the share of a question's required facts in the top 5.
 
-Runs on all 83 rows (``run_eval --rows all``) are reported section by section, Main
-test first, and never as one total: the tuning set's scores would flatter the headline.
+All-rows runs (``run_eval --rows all``) are reported section by section, Main test
+first, and never as one total: the tuning set's scores would flatter the headline.
 
 Run:  python -m project.pipeline.compare_runs RUN_A RUN_B      # prints Markdown
 """

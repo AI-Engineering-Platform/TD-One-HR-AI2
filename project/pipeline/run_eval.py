@@ -4,7 +4,7 @@
     python -m project.pipeline.run_eval --rows day1         # the 15 Day 1 rows
     python -m project.pipeline.run_eval --rows stage3       # the 11 Stage 3 rows
     python -m project.pipeline.run_eval --rows day3         # Stage 3 + Stage 1 test
-    python -m project.pipeline.run_eval --rows all          # all 83 rows, by section
+    python -m project.pipeline.run_eval --rows all          # 79 rows (no French), by section
     python -m project.pipeline.run_eval --no-judge          # skip the grader
     python -m project.pipeline.run_eval --pipeline hybrid_rerank   # hybrid + reranker
     python -m project.pipeline.run_eval --rows stage1-tune  # the tuning half
@@ -110,12 +110,13 @@ def select_rows(rows: Sequence[Mapping[str, Any]], name: str) -> list[Mapping[st
 
 
 def select_all_rows(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """Select every gold row, ordered by section (Main test first; see sections.py)."""
+    """Select every tested gold row (no French) by section, Main test first."""
     from project.pipeline.sections import SECTIONS, load_sections  # noqa: PLC0415
 
     section_of = load_sections(rows)
     order = {key: i for i, (key, _) in enumerate(SECTIONS)}
-    return sorted(rows, key=lambda row: order[section_of[row["query_id"]]])
+    tested = [row for row in rows if row["query_id"] in section_of]
+    return sorted(tested, key=lambda row: order[section_of[row["query_id"]]])
 
 
 def judge_cost_usd(records: Sequence[Mapping[str, Any]], model: str) -> float | None:
