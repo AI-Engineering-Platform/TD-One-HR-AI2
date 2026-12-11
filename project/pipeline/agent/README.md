@@ -13,8 +13,9 @@ below `THRESHOLD` return no results to the model. Grep's score of 1.0 is a
 match marker, not a cosine score. Results retain real index chunk IDs.
 The model must cite sources; for arms with open, cited sources must be opened.
 
-`AGENT_MAX_TOOL_CALLS` and `AGENT_MAX_MODEL_CALLS` cap tool and model calls,
-and `AGENT_TIMEOUT_SECONDS` bounds the overall run. The loop forces a final
+`AGENT_MAX_SEARCHES` and `AGENT_MAX_MODEL_CALLS` cap tool and model calls,
+respectively. The current tool-call limit includes searches and opens.
+`AGENT_TIMEOUT_SECONDS` bounds the overall run. The loop forces a final
 response at the model-call limit and uses the reference prompt-size and
 read-before-answer guards. Tool outputs are capped at approximately 4,000
 tokens, broad grep results request a narrower query, and reopening a chunk
@@ -25,7 +26,8 @@ it does not test model-driven tool selection or answer quality.
 
 The `agent_answer(question, role, arm)` result contains the answer, status,
 citations, retrieved chunk IDs, tool-call counts, and a trace of evidence
-returned by each retrieval call. Roles are `Employee`, `Manager`, or `HR`.
+returned by each retrieval call. Roles are `Employee`, `Manager`, `HR`, or
+`HR leadership`.
 `retrieved_ids` contains all chunks shown to the real agent, deduplicated.
 `top_score` is the maximum tool score seen; grep and dense scores are not
 comparable. Model responses and citations are validated with the baseline
@@ -43,7 +45,8 @@ By default this evaluates the same 15 Day 1 gold questions as the baseline.
 `AGENT_ARMS_TO_EVALUATE` in `project/config.py` selects the arms, or `None`
 selects all four. For the shared entry point, set `PIPELINE = "agentic"` and
 `AGENT_ARM` in `project/config.py`, then run `python -m project.pipeline.run_eval`.
-The default pipeline remains `baseline`.
+The default pipeline remains `baseline`. With the fake LLM, add `--no-judge`
+to skip the paid grader.
 
 Real agent runs require the Vector proxy credentials and the agent dependencies.
 From the repository root, install them with:

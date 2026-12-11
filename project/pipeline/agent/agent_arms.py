@@ -12,13 +12,13 @@ Available arms:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, Literal
 
+from project.config import AGENT_MAX_SEARCHES, THRESHOLD, TOP_K
 from project.pipeline.agent.agent_tools import DenseSearchTool, GrepSearchTool, SearchResult
-from project.config import AGENT_MAX_TOOL_CALLS, THRESHOLD, TOP_K
 
 
 @dataclass
@@ -28,7 +28,7 @@ class AgentArm:
     name: str
     description: str
     tool_type: Literal["dense", "grep", "hybrid"]
-    max_tool_calls: int = AGENT_MAX_TOOL_CALLS
+    max_tool_calls: int = AGENT_MAX_SEARCHES
     use_refinement: bool = False
     fallback_tool: Literal["dense", "grep", None] = None
 

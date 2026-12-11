@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from project import config
 from project.pipeline import answer as baseline_module
 from project.pipeline import search as baseline_search
 from project.pipeline.agent import agent as agent_module
@@ -48,7 +49,7 @@ def indexed_corpus(monkeypatch):
     monkeypatch.setattr(baseline_search, "get_index", lambda: index)
     monkeypatch.setattr(agent_module, "USE_REAL_LLM", False)
     monkeypatch.setattr(baseline_module, "USE_REAL_LLM", False)
-    monkeypatch.setattr(baseline_module, "PIPELINE", "baseline")
+    monkeypatch.setattr(config, "PIPELINE", "baseline")
     return index, register
 
 
@@ -228,6 +229,22 @@ def test_grep_and_open_recheck_employee_manager_hr_access(indexed_corpus):
         session.open_chunk(1)
 
 
+def test_agent_tools_restrict_leadership_documents(indexed_corpus):
+    """Only HR leadership can retrieve and open leadership-only chunks."""
+    index, _ = indexed_corpus
+    index.chunks.append({
+        "chunk_id": "leadership.md::0000", "doc_id": "leadership.md", "audience": "HR leadership",
+        "start": 0, "end": 10, "text": "leadership",
+    })
+    index.vectors = np.vstack([index.vectors, [1.0, 0.1]])
+    assert GrepSearchTool(role="HR").search("leadership").hits == []
+    assert all(hit["doc_id"] != "leadership.md" for hit in agent_tools.DenseSearchTool(role="HR").search("q").hits)
+    session = agent_tools.AgentToolSession("HR leadership", "grep-open", max_tool_calls=2)
+    hit = session.grep_search("leadership")["matches"][0]
+    assert hit["chunk_id"] == "leadership.md::0000"
+    assert session.open_chunk(hit["source"])["chunk_id"] == hit["chunk_id"]
+
+
 def test_agent_dense_threshold_and_grep_open_guards(indexed_corpus, monkeypatch):
     index, _ = indexed_corpus
     session = agent_tools.AgentToolSession("Employee", "grep-open", max_tool_calls=3)
@@ -259,14 +276,21 @@ def test_agent_rejects_answer_citing_unopened_preview(indexed_corpus, monkeypatc
 
 
 def test_answer_dispatches_agent_with_configured_role_and_arm(monkeypatch):
-    monkeypatch.setattr(baseline_module, "PIPELINE", "agentic")
-    monkeypatch.setattr(baseline_module, "AGENT_ARM", "dense-grep-open")
+    monkeypatch.setattr(config, "PIPELINE", "agentic")
+    monkeypatch.setattr(config, "AGENT_ARM", "dense-grep-open")
     monkeypatch.setattr(agent_module, "agent_answer", lambda question, role, arm: {
         "question": question, "role": role, "arm": arm,
     })
     assert baseline_module.answer("question", "HR") == {
         "question": "question", "role": "HR", "arm": "dense-grep-open",
     }
+
+
+def test_agentic_rejects_disabling_its_threshold(monkeypatch):
+    """Reject disabling a cutoff the agent's tools still enforce."""
+    monkeypatch.setattr(config, "PIPELINE", "agentic")
+    with pytest.raises(ValueError, match="use_threshold=False"):
+        baseline_module.answer("question", "Employee", use_threshold=False)
 
 
 @pytest.mark.parametrize("arm,expected", [

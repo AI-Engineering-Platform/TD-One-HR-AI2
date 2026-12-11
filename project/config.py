@@ -54,21 +54,24 @@ DAY1_DOC_IDS = [
     "HR-PRC-002_workplace-investigation-procedure.md",
 ]
 
-# The documents to index. None means every document in the corpus register
-# (Stage 1 and later).
-DOC_IDS: list[str] | None = DAY1_DOC_IDS
+# The documents to index. None means the Stage 1 corpus: every English `Current`
+# document in the register, 247 of them (the rule is stage1.in_stage1_corpus).
+# Set DAY1_DOC_IDS to rebuild the Day 1 index (also kept at the baseline-v1 tag).
+DOC_IDS: list[str] | None = None
 
 # --- Roles and access --------------------------------------------------------------
-ROLES = ("Employee", "Manager", "HR")
+# One role per audience level in the register, ranked like the gold set's scorer:
+# Employee < Manager < HR < HR leadership.
+ROLES = ("Employee", "Manager", "HR", "HR leadership")
 
 # Maps the register's `audience` column to the role that may see the document.
-# None of the 13 Day 1 documents is a Managers document,
-# so Manager first matters in Stage 1.
+# None of the 13 Day 1 documents is a Managers or HR leadership document;
+# Stage 1 brings in 9 Managers and 4 HR leadership documents.
 ROLE_OF_AUDIENCE = {
     "Employees": "Employee",
     "Managers": "Manager",
     "HR only": "HR",
-    "HR leadership": "HR",
+    "HR leadership": "HR leadership",
 }
 
 # Which document roles each user role may see. Applied before ranking.
@@ -76,6 +79,7 @@ VISIBLE_TO = {
     "Employee": {"Employee"},
     "Manager": {"Employee", "Manager"},
     "HR": {"Employee", "Manager", "HR"},
+    "HR leadership": {"Employee", "Manager", "HR", "HR leadership"},
 }
 
 # --- Chunking ----------------------------------------------------------------------
@@ -87,16 +91,61 @@ EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # vectors normalised, so a dot product i
 TOP_K = 5
 
 # Below this top-1 score, answer() says "I don't know" without calling the LLM.
-# Picked as the lowest answerable top-1 score minus 0.01 on the 15 Day 1 rows.
+# Stage 1: picked on the 33 tuning rows by project/pipeline/threshold.py (evidence in
+# project/eval/stage1_threshold.json): the lowest top-1 score among rows that should be
+# answered and whose gold evidence chunk is in the top 5 (hr-024, 0.686), minus the margin.
+# It catches 7 of the 14 "I don't know" rows and refuses hr-025, a retrieval miss.
+# Day 1 had the same value by coincidence (0.686 - 0.01 on the 15 Day 1 rows).
 THRESHOLD = 0.676
+THRESHOLD_MARGIN = 0.01  # keeps answerable rows a little above the line
+
+# --- Hybrid search + reranker (PIPELINE = "hybrid_rerank") ---------------------------
+# Day 2. The role filter still runs first; then dense search and BM25 keyword search
+# each rank the role's chunks, the two lists are merged by weighted reciprocal rank
+# fusion (RRF), and a cross-encoder rescores the best merged candidates. Formula and
+# reasons in project/docs/3day_scope.md. The baseline settings above are unchanged.
+PIPELINES = ("baseline", "hybrid_rerank", "agentic")
+RRF_K = 60  # the standard RRF constant: score = weight / (RRF_K + rank)
+# BM25 applies IDF once (search.bm25_query). Weight sweep on the tuning half
+# (python -m project.pipeline.fusion_sweep, project/eval/stage1_fusion_sweep.json):
+# every setting from dense 0.2 to 0.8, 20 or 40 candidates, gives the same result, so
+# these stay.
+DENSE_WEIGHT = 0.2
+BM25_WEIGHT = 0.8
+FUSION_DEPTH = 50  # each search hands its top 50 to the merge
+# Picked on the tuning half:
+# python -m project.pipeline.threshold --pipeline hybrid_rerank
+# Both rerankers put the gold evidence in the top 5 for all 19 answerable tuning rows.
+# MiniLM (cross-encoder/ms-marco-MiniLM-L-6-v2, 0.4 s) gave no working cutoff: it scores
+# hr-025 ("PTO") below every "I don't know" row, so its cutoff catches 0 of 14
+# (project/eval/stage1_rerank_threshold_minilm.json). bge-reranker-base catches 4 of 14
+# and refuses no answerable row (project/eval/stage1_rerank_threshold.json), at about
+# 2.5 s per question on CPU. The dense threshold catches 7 of 14 on the same rows.
+RERANK_MODEL = "BAAI/bge-reranker-base"
+RERANK_CANDIDATES = 20  # merged candidates the cross-encoder rescores
+# The reranker's "I don't know" cutoff, on its own 0-to-1 scale. Same rule as THRESHOLD
+# on the tuning half: set by hr-025 (0.104) minus the margin.
+RERANK_THRESHOLD = 0.094
+RERANK_MARGIN = 0.01
 
 # --- LLM ---------------------------------------------------------------------------
-# False: a fake LLM that cites the top chunk (checks the target numbers).
+# False: a fake LLM that cites the top chunk (checks retrieval and the threshold only).
 # True: the real model through call_real_llm(). The key lives in .env, never here.
+# Saved Stage 1 runs used the real model. Set True to make live model calls.
 USE_REAL_LLM = False
 LLM_MODEL = "Qwen3_6-35B-A3B"  # through the Vector proxy (URL and key in .env)
 LLM_MAX_TOKENS = 512  # enough for a short answer plus the JSON around it
 LLM_TIMEOUT_SECONDS = 60  # a slower reply counts as a failure: answer() says "I don't know"
+
+# --- Grader ------------------------------------------------------------------------
+# The eval's answer grader (judge_with_llm) uses a different, stronger model than the
+# one answering, so the answering model never grades its own work. Paid, about $0.30
+# per 32-question run. Keep it fixed across runs that are compared with each other.
+JUDGE_MODEL = "claude-sonnet-5-5"
+JUDGE_MAX_TOKENS = 1024  # the grader's JSON is longer than an answer's
+# A run stops once its estimated spend passes this many dollars (a guard against a
+# runaway loop, not a budget). ADVANCED_RAG_SPEND_LIMIT_USD in .env overrides it.
+SPEND_LIMIT_USD = 2.0
 
 # --- Answers -----------------------------------------------------------------------
 # Shown whenever answer() can't answer.
@@ -105,7 +154,7 @@ IDK_ANSWER = "I couldn't find an answer in the documents available to your role.
 
 # --- Agent retrieval ---------------------------------------------------------------
 AGENT_ARM = "dense"  # dense, grep, grep-open, or dense-grep-open
-AGENT_MAX_TOOL_CALLS = 3
+AGENT_MAX_SEARCHES = 3  # Current agent arms count all tool calls, including open.
 AGENT_MAX_MODEL_CALLS = 4
 AGENT_TIMEOUT_SECONDS = 120
 AGENT_ARMS_TO_EVALUATE = None  # None evaluates all configured arms

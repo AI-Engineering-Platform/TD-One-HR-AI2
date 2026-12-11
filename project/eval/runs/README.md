@@ -12,3 +12,7 @@ Each run folder holds:
 | `setup.json` | The settings used, including dataset and corpus SHA-256 hashes, permissions, budgets and judge model |
 
 Commit every run you report: the saved runs are the evidence for the presentation, and the baseline run is the one later versions are compared with.
+
+Results of the Day 1 baseline runs, question by question: [day1_runs.md](day1_runs.md).
+
+Stage 1 results with and without the threshold, and the gold-chunk threshold rule: [stage1_threshold_comparison.md](stage1_threshold_comparison.md).

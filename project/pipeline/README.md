@@ -5,8 +5,10 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 | File | What it does |
 | --- | --- |
 | `index.py` | Loads the corpus, chunks it, tags each chunk's audience, embeds the chunks |
-| `search.py` | `retrieve(question, role, k)`: the audience filter **before** ranking, then dense search |
-| `answer.py` | `answer(question, role)`: selects baseline or agentic pipeline |
+| `search.py` | `retrieve(question, role, k)`: the audience filter **before** ranking, then dense search (`PIPELINE = "baseline"`) or hybrid search + reranker (`"hybrid_rerank"`). `score_cutoff()` gives the matching "I don't know" cutoff |
+| `answer.py` | `answer(question, role)`: dispatches baseline, hybrid or agentic answering |
+| `threshold.py` | Picks the "I don't know" cutoff on the Stage 1 tuning half: `THRESHOLD`, or `RERANK_THRESHOLD` with `--pipeline hybrid_rerank` |
+| `compare_runs.py` | Compares two saved runs (overall, by question type, rows whose outcome changed); reads run folders only |
 | `llm.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
 | `eval.py` | Runs retrieval-only or end-to-end evaluation, scores metrics, checks access, and saves run reports |
 
@@ -115,10 +117,11 @@ For agent runs, each trace event should expose returned `evidence_ids` or `doc_i
 
 Each chunk is a record with `chunk_id` (`"{doc_id}::{i:04d}"`), `doc_id`, `audience`, `text`, `start` and `end`. Keep `start` and `end`: the eval needs them to score hit@5.
 
-`PIPELINE` selects `baseline` or `agentic` inside `answer()`. The agentic
-pipeline uses the configured `AGENT_ARM`; its tools retain the same
-role-filtered chunk IDs. See [agent/README.md](agent/README.md) for its
-tool and model-call limits.
+In `hybrid_rerank` the filter runs first, BM25 is fitted per role on only the chunks that role may see, and `score` is the reranker's score, so `answer()` compares it with `RERANK_THRESHOLD` instead of `THRESHOLD`. Run the eval on it with `python -m project.pipeline.run_eval --pipeline hybrid_rerank`.
+
+The `agentic` pipeline uses the configured `AGENT_ARM` and role-filtered tools.
+Run it with `python -m project.pipeline.run_eval --pipeline agentic`. Its tool
+cutoff cannot be disabled with `--no-threshold`. See [agent/README.md](agent/README.md).
 
 ## Evaluation harness
 

@@ -246,3 +246,15 @@ def test_call_real_llm_surfaces_missing_credentials(
         llm_call_module.call_real_llm("test prompt")
 
     assert "client_closed" not in observed
+
+
+def test_call_real_llm_uses_the_model_and_limit_it_is_given(
+    llm_call_module: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The grader can call a different model with a larger token limit."""
+    observed = _install_fake_llm_modules(monkeypatch, completion="{}")
+
+    llm_call_module.call_real_llm("grade this", model="claude-sonnet-5-5", max_tokens=1024)
+    assert observed["model"] == "claude-sonnet-5-5"
+    assert observed["completer_kwargs"]["max_tokens"] == 1024

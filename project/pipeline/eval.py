@@ -30,7 +30,7 @@ _ROLE = {
     "Employees": "Employee",
     "Managers": "Manager",
     "HR only": "HR",
-    "HR leadership": "HR",
+    "HR leadership": "HR leadership",
 }
 _STATUSES = {"ANSWER", "ABSTAIN", "CLARIFY"}
 _EVIDENCE_KEYS = (
@@ -261,8 +261,18 @@ def _judgment(value: Mapping[str, Any]) -> dict[str, Any]:
     return scores
 
 
+def _strip_code_fence(text: str) -> str:
+    """Remove a ```json ... ``` wrapper, which some models add around JSON."""
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        text = text.rsplit("```", 1)[0]
+    return text.strip()
+
+
 def judge_with_llm(payload: Mapping[str, Any]) -> Mapping[str, Any]:
-    """Use the configured model as an opt-in structured judge."""
+    """Grade one answer with JUDGE_MODEL (a different model from the one answering)."""
+    from project.config import JUDGE_MAX_TOKENS, JUDGE_MODEL  # noqa: PLC0415
     from project.pipeline.llm import call_real_llm  # noqa: PLC0415
 
     prompt = (
@@ -274,7 +284,8 @@ def judge_with_llm(payload: Mapping[str, Any]) -> Mapping[str, Any]:
         "pairs supported by the cited text. Use total 0 when there are no claims or pairs.\n"
         f"DATA: {json.dumps(payload, ensure_ascii=True)}"
     )
-    result = json.loads(call_real_llm(prompt))
+    reply = call_real_llm(prompt, model=JUDGE_MODEL, max_tokens=JUDGE_MAX_TOKENS)
+    result = json.loads(_strip_code_fence(reply))
     if not isinstance(result, dict):
         raise ValueError("judge response must be a JSON object")
     return _judgment(result)
