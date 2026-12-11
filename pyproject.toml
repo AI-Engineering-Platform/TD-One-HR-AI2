@@ -22,6 +22,9 @@ dependencies = [
     "virtualenv>=21.7.13",
 ]
 
+[project.optional-dependencies]
+hr-agent = ["aieng-advanced-rag[agents]"]
+
 [dependency-groups]
 dev = [
     # The platform's `onboard` CLI. It runs tests/test_integration.py with this

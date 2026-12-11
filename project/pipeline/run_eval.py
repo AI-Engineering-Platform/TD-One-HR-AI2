@@ -131,6 +131,8 @@ def main() -> None:
     """Load the rows, evaluate the configured pipeline, and save a run folder."""
     from project import config  # noqa: PLC0415
     from project.config import (  # noqa: PLC0415
+        AGENT_ARM,
+        AGENT_MAX_SEARCHES,
         CORPUS_DIR,
         EMBED_MODEL,
         GOLD_SET_PATH,
@@ -168,11 +170,12 @@ def main() -> None:
     use_judge = not args.no_judge
     if use_judge and not USE_REAL_LLM:
         parser.error("grading fake answers wastes money: set USE_REAL_LLM = True or pass --no-judge")
+    if pipeline == "agentic" and args.no_threshold:
+        parser.error("--no-threshold is not supported by the agentic pipeline")
 
-    mode = "end_to_end"
     # The agent's search cap is its tool-call budget; every other pipeline makes one
-    # search and no tool calls. AGENT_MAX_SEARCHES comes with the agentic pipeline.
-    max_tool_calls = config.AGENT_MAX_SEARCHES if pipeline == "agentic" else 0
+    # search and no tool calls.
+    max_tool_calls = AGENT_MAX_SEARCHES if pipeline == "agentic" else 0
     dataset = load_dataset(GOLD_SET_PATH)
     rows = select_rows(dataset, args.rows)
     runner = functools.partial(answer, use_threshold=False) if args.no_threshold else answer
@@ -212,7 +215,7 @@ def main() -> None:
     indexed_doc_ids = sorted({chunk["doc_id"] for chunk in index.chunks})
     setup = {
         "pipeline": pipeline,
-        "mode": mode,
+        "mode": "end_to_end",
         "k": TOP_K,
         "dataset_sha256": sha256_file(GOLD_SET_PATH),
         "corpus_sha256": sha256_directory(
@@ -236,6 +239,8 @@ def main() -> None:
         # THRESHOLD, or RERANK_THRESHOLD for hybrid_rerank; None when the run skips it
         "threshold": None if args.no_threshold else score_cutoff(),
     }
+    if pipeline == "agentic":
+        setup["agent_arm"] = AGENT_ARM
     if pipeline == "hybrid_rerank":
         setup["hybrid"] = {
             "rrf_k": config.RRF_K,

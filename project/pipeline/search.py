@@ -41,7 +41,7 @@ def retrieve(question: str, role: str, k: int = TOP_K) -> list[dict[str, Any]]:
         return _dense(question, role)[:k]
     if pipeline == "hybrid_rerank":
         return _rerank(question, hybrid_candidates(question, role))[:k]
-    raise ValueError(f"unknown PIPELINE {pipeline!r}; expected one of {config.PIPELINES}")
+    raise ValueError(f"unknown retrieval PIPELINE {pipeline!r}; expected 'baseline' or 'hybrid_rerank'")
 
 
 def score_cutoff() -> float:

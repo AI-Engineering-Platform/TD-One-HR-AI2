@@ -2,6 +2,12 @@
 
 # ruff: noqa: D103  (test names say what each test checks)
 
+import sys
+
+import pytest
+
+from project import config
+from project.pipeline import threshold
 from project.pipeline.threshold import pick_threshold
 
 
@@ -28,3 +34,12 @@ def test_right_document_but_wrong_chunk_does_not_set_the_threshold() -> None:
     pick = pick_threshold([wrong_chunk, _s("hit", 0.70)], margin=0.01)
     assert pick["threshold"] == 0.69
     assert pick["set_by"] == "hit"
+
+
+@pytest.mark.parametrize("arguments", [[], ["--pipeline", "agentic"]])
+def test_threshold_cli_rejects_agentic_pipeline(monkeypatch, arguments) -> None:
+    monkeypatch.setattr(config, "PIPELINE", "agentic")
+    monkeypatch.setattr(sys, "argv", ["threshold", *arguments])
+    with pytest.raises(SystemExit) as exc:
+        threshold.main()
+    assert exc.value.code == 2

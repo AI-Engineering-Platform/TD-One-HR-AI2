@@ -9,6 +9,7 @@ import json
 
 import pytest
 
+from project import config
 from project.config import IDK_ANSWER, THRESHOLD
 from project.pipeline import answer as answer_module
 
@@ -36,6 +37,7 @@ def fake_hits(top_score):
 @pytest.fixture
 def run(monkeypatch):
     """Run answer() with fake hits and a set LLM reply (None: LLM must not run)."""
+    monkeypatch.setattr(config, "PIPELINE", "baseline")
 
     def _run(top_score, reply, **kwargs):
         def fake_llm(prompt):
