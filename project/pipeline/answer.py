@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from project import config
 from project.config import IDK_ANSWER, USE_REAL_LLM
 from project.pipeline.llm import build_grounded_prompt, call_real_llm, parse_grounded_response
 from project.pipeline.search import retrieve, score_cutoff
@@ -36,6 +37,20 @@ def answer(question: str, role: str, *, use_threshold: bool = True) -> dict[str,
     the eval's with/without-threshold comparison (run_eval --no-threshold); the UI and
     the scored runs keep the default.
     """
+    if config.PIPELINE == "agentic":
+        if not use_threshold:
+            raise ValueError("use_threshold=False is not supported by the agentic pipeline")
+        from project.pipeline.agent.agent import agent_answer  # noqa: PLC0415
+
+        return agent_answer(question, role=role, arm=config.AGENT_ARM)
+    if config.PIPELINE not in ("baseline", "hybrid_rerank"):
+        raise ValueError(f"Unknown pipeline: {config.PIPELINE!r}")
+
+    return baseline_answer(question, role, use_threshold=use_threshold)
+
+
+def baseline_answer(question: str, role: str, *, use_threshold: bool = True) -> dict[str, Any]:
+    """Run single-search answering with the selected baseline or hybrid retriever."""
     hits = retrieve(question, role)
     retrieved_ids = [h["chunk_id"] for h in hits]
     result: dict[str, Any] = {

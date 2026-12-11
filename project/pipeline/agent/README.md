@@ -1,0 +1,78 @@
+# Agent retrieval pipeline
+
+With `USE_REAL_LLM = True`, the reference `AgentLoop` chooses queries, tool
+calls, and when to answer. `AGENT_ARM` selects the available tools:
+
+- `dense`: semantic search.
+- `grep`: regex search returning chunks.
+- `grep-open`: regex search returning previews, plus open.
+- `dense-grep-open`: dense search, grep scoped to dense results, and open.
+
+All tools use the caller's role; open checks access again. Dense searches
+below `THRESHOLD` return no results to the model. Grep's score of 1.0 is a
+match marker, not a cosine score. Results retain real index chunk IDs.
+The model must cite sources; for arms with open, cited sources must be opened.
+
+`AGENT_MAX_SEARCHES` and `AGENT_MAX_MODEL_CALLS` cap tool and model calls,
+respectively. The current tool-call limit includes searches and opens.
+`AGENT_TIMEOUT_SECONDS` bounds the overall run. The loop forces a final
+response at the model-call limit and uses the reference prompt-size and
+read-before-answer guards. Tool outputs are capped at approximately 4,000
+tokens, broad grep results request a narrower query, and reopening a chunk
+returns an already-read notice.
+
+`USE_REAL_LLM = False` retains a scripted fake-mode retrieval for testing;
+it does not test model-driven tool selection or answer quality.
+
+The `agent_answer(question, role, arm)` result contains the answer, status,
+citations, retrieved chunk IDs, tool-call counts, and a trace of evidence
+returned by each retrieval call. Roles are `Employee`, `Manager`, `HR`, or
+`HR leadership`.
+`retrieved_ids` contains all chunks shown to the real agent, deduplicated.
+`top_score` is the maximum tool score seen; grep and dense scores are not
+comparable. Model responses and citations are validated with the baseline
+parser, but a valid citation does not prove the answer is correct.
+
+## Evaluate the arms
+
+From the repository root:
+
+```powershell
+python -c "from project.pipeline.agent.agent_evaluator import evaluate_all_arms; evaluate_all_arms(save_to_runs=True)"
+```
+
+By default this evaluates the same 15 Day 1 gold questions as the baseline.
+`AGENT_ARMS_TO_EVALUATE` in `project/config.py` selects the arms, or `None`
+selects all four. For the shared entry point, set `PIPELINE = "agentic"` and
+`AGENT_ARM` in `project/config.py`, then run `python -m project.pipeline.run_eval`.
+The default pipeline remains `baseline`. With the fake LLM, add `--no-judge`
+to skip the paid grader.
+
+Real agent runs require the Vector proxy credentials and the agent dependencies.
+From the repository root, install them with:
+
+```powershell
+python -m pip install -e ".\aieng-advanced-rag[agents]"
+```
+
+Alternatively, a `uv` workspace can use `uv sync --extra hr-agent`.
+
+The evaluator runs each selected arm on the same questions, indexed chunks,
+permission register, and K used by the baseline runner. It uses each gold
+question's asker role and calls
+`project.pipeline.eval.evaluate`, so relevance is based on overlap with gold
+evidence spans, retrieval metrics are averaged over answerable questions,
+and abstention is scored against expected status. Every retrieval trace is
+independently checked for unauthorized evidence. Per-arm tool-call budgets
+come from `AGENT_ARMS`; they can differ from the baseline's budget.
+
+Each saved run in `project/eval/runs/` contains the standard `per_question.csv`,
+`traces.jsonl`, `setup.json`, `summary.json`, and `summary.txt`. The JSON
+summary contains the metrics produced by the shared evaluator. LLM judging is
+not enabled by this runner. Inspect failed-case
+counts before interpreting the scores; the shared evaluator counts failed
+answerable executions as zero retrieval scores and fails security closed.
+
+Earlier agent reports used different scoring and roles and should not be
+compared directly with these runs. Use the same dataset, corpus, K, LLM
+configuration, and comparable budgets when comparing results.
