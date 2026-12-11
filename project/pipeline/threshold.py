@@ -93,8 +93,11 @@ def main() -> None:
     from project import config  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--pipeline", choices=config.PIPELINES, default=config.PIPELINE)
+    retrievers = ("baseline", "hybrid_rerank")
+    parser.add_argument("--pipeline", choices=retrievers, default=config.PIPELINE)
     args = parser.parse_args()
+    if args.pipeline not in retrievers:
+        parser.error("threshold tuning requires the baseline or hybrid_rerank pipeline")
     config.PIPELINE = args.pipeline
     hybrid = args.pipeline == "hybrid_rerank"
 

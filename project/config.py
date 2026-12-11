@@ -104,7 +104,7 @@ THRESHOLD_MARGIN = 0.01  # keeps answerable rows a little above the line
 # each rank the role's chunks, the two lists are merged by weighted reciprocal rank
 # fusion (RRF), and a cross-encoder rescores the best merged candidates. Formula and
 # reasons in project/docs/3day_scope.md. The baseline settings above are unchanged.
-PIPELINES = ("baseline", "hybrid_rerank")
+PIPELINES = ("baseline", "hybrid_rerank", "agentic")
 RRF_K = 60  # the standard RRF constant: score = weight / (RRF_K + rank)
 # BM25 applies IDF once (search.bm25_query). Weight sweep on the tuning half
 # (python -m project.pipeline.fusion_sweep, project/eval/stage1_fusion_sweep.json):
@@ -131,8 +131,8 @@ RERANK_MARGIN = 0.01
 # --- LLM ---------------------------------------------------------------------------
 # False: a fake LLM that cites the top chunk (checks retrieval and the threshold only).
 # True: the real model through call_real_llm(). The key lives in .env, never here.
-# True from Stage 1: every reported run uses the real model. Tests use fakes either way.
-USE_REAL_LLM = True
+# Saved Stage 1 runs used the real model. Set True to make live model calls.
+USE_REAL_LLM = False
 LLM_MODEL = "Qwen3_6-35B-A3B"  # through the Vector proxy (URL and key in .env)
 LLM_MAX_TOKENS = 512  # enough for a short answer plus the JSON around it
 LLM_TIMEOUT_SECONDS = 60  # a slower reply counts as a failure: answer() says "I don't know"
@@ -151,3 +151,10 @@ SPEND_LIMIT_USD = 2.0
 # Shown whenever answer() can't answer.
 # It never says whether a restricted document exists.
 IDK_ANSWER = "I couldn't find an answer in the documents available to your role."
+
+# --- Agent retrieval ---------------------------------------------------------------
+AGENT_ARM = "dense"  # dense, grep, grep-open, or dense-grep-open
+AGENT_MAX_SEARCHES = 3  # Current agent arms count all tool calls, including open.
+AGENT_MAX_MODEL_CALLS = 4
+AGENT_TIMEOUT_SECONDS = 120
+AGENT_ARMS_TO_EVALUATE = None  # None evaluates all configured arms
