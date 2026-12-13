@@ -19,8 +19,42 @@ from project.config import (
 from project.pipeline.llm import (
     build_grounded_prompt,
     call_real_llm,
+    find_json_object,
     parse_grounded_response,
 )
+
+
+def build_format_repair_prompt(question: str, reply: str, source_count: int) -> str:
+    """Ask the model to restate its own final reply as the JSON the parser reads.
+
+    The agent loop asks for JSON, but when the model stops searching on its own it
+    sometimes answers in prose with a "Citations" list. This turns that reply into
+    JSON without adding facts; the citation check then runs as usual.
+    """
+    return (
+        "Below is a draft answer to an HR question. It cites numbered sources.\n\n"
+        f"Question: {question.strip()}\n\n"
+        f"Draft answer:\n{reply.strip()}\n\n"
+        "Rewrite the draft as JSON. Rules:\n"
+        "- Keep the draft's answer. Do not add, remove or change any fact.\n"
+        f"- citations: the source numbers the draft cites, each from 1 to {source_count}.\n"
+        "- If the draft does not answer the question, or cites no source number, "
+        "set not_stated to true, answer to an empty string and citations to [].\n\n"
+        "Return exactly one JSON object and nothing else:\n"
+        '{"answer": "answer text or empty string", "citations": [1, 2], "not_stated": false}\n'
+    )
+
+
+def _final_reply(question: str, reply: str, source_count: int) -> tuple[str, bool]:
+    """Return the reply to parse, and whether a format-repair call made it.
+
+    A reply with no JSON object would otherwise read as "I don't know". One extra
+    model call restates it as JSON. Nothing to repair when the reply is empty or no
+    source was shown (no citation could be valid).
+    """
+    if not reply.strip() or source_count == 0 or find_json_object(reply) is not None:
+        return reply, False
+    return call_real_llm(build_format_repair_prompt(question, reply, source_count)), True
 
 
 def _run_agent_loop(question: str, session: AgentToolSession) -> Any:
@@ -68,7 +102,15 @@ def _real_agent_answer(question: str, role: str, arm: str) -> dict[str, Any]:
     session = AgentToolSession(role, arm, AGENT_ARMS[arm].max_tool_calls)
     response = _run_agent_loop(question, session)
     ids = list(session.sources)
-    parsed = parse_grounded_response(response.final_text or response.text, ids)
+    raw_reply = response.final_text or response.text or ""
+    reply, repaired = _final_reply(question, raw_reply, len(ids))
+    parsed = parse_grounded_response(reply, ids)
+    # Saved with the run so a refusal can be traced to the model's own words.
+    session.trace.append({
+        "type": "final_reply", "text": raw_reply, "format_repair": repaired,
+        "repaired_text": reply if repaired else None,
+        "evidence_ids": [], "tool_calls": 0, "retrieval_calls": 0,
+    })
     citations = list(parsed.citations)
     answered = not parsed.not_stated and (
         arm not in ("grep-open", "dense-grep-open") or all(cid in session.opened for cid in citations)
@@ -87,7 +129,7 @@ def _real_agent_answer(question: str, role: str, arm: str) -> dict[str, Any]:
         "retrieval_calls": session.retrieval_calls,
         "final_context_ids": ids,
         "arm": arm,
-        "model_calls": response.model_calls,
+        "model_calls": response.model_calls + repaired,
     }
 
 

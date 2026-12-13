@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from project.pipeline.compare_runs import _cell, outcome, tally, type_of_row
+from project.pipeline.compare_runs import _cell, fact_recall, hit, outcome, tally, type_of_row
 
 
 def _row(expected, actual, top_score=0.9, correctness=None):
@@ -74,6 +74,21 @@ def test_fact_recall_cells_give_the_mean_and_the_rows_with_every_fact() -> None:
     t = tally(rows, cutoff=0.5)
     assert (_cell(t, "fact_recall"), _cell(t, "all_facts")) == ("75%", "1/2")
     assert _cell(tally([_scored(1.0)], cutoff=0.5), "fact_recall") == "–"
+
+
+def test_the_passages_shown_are_scored_with_the_seen_scores_when_saved() -> None:
+    row = _row("ANSWER", "ANSWER") | {"retrieval_calls": "3", "retrieval_scores": json.dumps(
+        {"rate_at_k": 0.0, "fact_recall_at_k": 0.5, "rate_seen": 1.0, "fact_recall_seen": 1.0})}
+    assert (hit(row), fact_recall(row)) == (True, 1.0)
+
+
+def test_an_older_run_falls_back_to_the_top_k_only_for_one_search() -> None:
+    """Old runs: @K was every passage shown for one search, not for an agent."""
+    scores = json.dumps({"rate_at_k": 1.0, "fact_recall_at_k": 0.5})
+    one = _row("ANSWER", "ANSWER") | {"retrieval_calls": "1", "retrieval_scores": scores}
+    agent = _row("ANSWER", "ANSWER") | {"retrieval_calls": "3", "retrieval_scores": scores}
+    assert (hit(one), fact_recall(one)) == (True, 0.5)
+    assert (hit(agent), fact_recall(agent)) == (None, None)
 
 
 def _run(name, rows, sections):

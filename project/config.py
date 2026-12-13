@@ -168,6 +168,6 @@ IDK_ANSWER = "I couldn't find an answer in the documents available to your role.
 # --- Agent retrieval ---------------------------------------------------------------
 AGENT_ARM = "dense"  # dense, grep, grep-open, or dense-grep-open
 AGENT_MAX_SEARCHES = 3  # Current agent arms count all tool calls, including open.
-AGENT_MAX_MODEL_CALLS = 4
+AGENT_MAX_MODEL_CALLS = 4  # plus at most 1 call restating a prose final reply as JSON
 AGENT_TIMEOUT_SECONDS = 120
 AGENT_ARMS_TO_EVALUATE = None  # None evaluates all configured arms

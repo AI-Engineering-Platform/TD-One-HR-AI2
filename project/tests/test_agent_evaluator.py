@@ -189,7 +189,8 @@ def test_real_agent_uses_model_selected_queries_and_tracks_all_hits(indexed_corp
     monkeypatch.setattr(agent_module, "_run_agent_loop", run)
     result = agent_answer("question", "Employee", "dense")
 
-    assert [event["query"] for event in result["trace"]] == ["first query", "reworded query"]
+    searches = [event for event in result["trace"] if event["type"] == "retrieval"]
+    assert [event["query"] for event in searches] == ["first query", "reworded query"]
     assert result["retrieved_ids"] == ["public.md::0000", "public.md::0001"]
     assert result["top_score"] == 0.9
     assert result["citations"] == ["public.md::0001"]
@@ -260,6 +261,85 @@ def test_agent_dense_threshold_and_grep_open_guards(indexed_corpus, monkeypatch)
     assert dense.dense_search("weak")["matches"] == []
     assert dense.sources == {}
     assert dense.trace[0]["evidence_ids"] == ["public.md::0000"]
+
+
+def _prose_agent(monkeypatch, index, final_text):
+    """Run the real-agent path with one search and a fixed final reply."""
+    def search(self, query):
+        return SearchResult(query, "dense", [{**index.chunks[1], "score": 0.9}], 1, "dense")
+
+    def run(question, session):
+        session.dense_search("query")
+        return SimpleNamespace(final_text=final_text, text="", model_calls=2)
+
+    monkeypatch.setattr(agent_tools.DenseSearchTool, "search", search)
+    monkeypatch.setattr(agent_module, "USE_REAL_LLM", True)
+    monkeypatch.setattr(agent_module, "_run_agent_loop", run)
+
+
+def test_a_prose_final_reply_is_restated_as_json_not_dropped(indexed_corpus, monkeypatch):
+    """The model sometimes answers in prose after a search; that answer must count."""
+    index, _ = indexed_corpus
+    _prose_agent(monkeypatch, index, "It is **8 hours**.\n\n**Citations:**\n- Source 1: gold chunk")
+    prompts = []
+
+    def repair(prompt):
+        prompts.append(prompt)
+        return '{"answer": "It is 8 hours.", "citations": [1], "not_stated": false}'
+
+    monkeypatch.setattr(agent_module, "call_real_llm", repair)
+    result = agent_answer("How many hours?", "Employee", "dense")
+
+    assert result["status"] == "answered"
+    assert result["answer"] == "It is 8 hours."
+    assert result["citations"] == ["public.md::0001"]
+    assert result["model_calls"] == 3  # the loop's 2 and the repair call
+    assert len(prompts) == 1 and "It is **8 hours**." in prompts[0] and "from 1 to 1" in prompts[0]
+    final = result["trace"][-1]
+    assert final["type"] == "final_reply" and final["format_repair"] is True
+    assert final["text"].startswith("It is **8 hours**.")
+
+
+def test_a_json_final_reply_makes_no_repair_call(indexed_corpus, monkeypatch):
+    """A reply already in JSON is parsed as it is, with no extra model call."""
+    index, _ = indexed_corpus
+    _prose_agent(monkeypatch, index, '{"answer": "found", "citations": [1], "not_stated": false}')
+    monkeypatch.setattr(agent_module, "call_real_llm", lambda prompt: pytest.fail("no repair expected"))
+    result = agent_answer("question", "Employee", "dense")
+
+    assert result["status"] == "answered" and result["model_calls"] == 2
+    assert result["trace"][-1]["format_repair"] is False
+
+
+@pytest.mark.parametrize(
+    "repaired",
+    [
+        "",  # the repair call failed
+        "Still prose.",  # no JSON again
+        '{"answer": "", "citations": [], "not_stated": true}',  # the draft had no answer
+        '{"answer": "made up", "citations": [7], "not_stated": false}',  # a source never shown
+    ],
+)
+def test_a_repair_that_gives_no_valid_cited_answer_is_i_dont_know(indexed_corpus, monkeypatch, repaired):
+    """The repair never bypasses the citation check: no valid citation, no answer."""
+    index, _ = indexed_corpus
+    _prose_agent(monkeypatch, index, "Some prose answer.")
+    monkeypatch.setattr(agent_module, "call_real_llm", lambda prompt: repaired)
+    result = agent_answer("question", "Employee", "dense")
+
+    assert result["status"] == "idk" and result["citations"] == []
+    assert result["answer"] == config.IDK_ANSWER
+
+
+def test_no_repair_call_when_no_source_was_shown(indexed_corpus, monkeypatch):
+    """Without a source no citation can be valid, so a repair call would be wasted."""
+    def run(question, session):
+        return SimpleNamespace(final_text="I could not find it.", text="", model_calls=1)
+
+    monkeypatch.setattr(agent_module, "USE_REAL_LLM", True)
+    monkeypatch.setattr(agent_module, "_run_agent_loop", run)
+    monkeypatch.setattr(agent_module, "call_real_llm", lambda prompt: pytest.fail("no repair expected"))
+    assert agent_answer("question", "Employee", "dense")["status"] == "idk"
 
 
 def test_agent_rejects_answer_citing_unopened_preview(indexed_corpus, monkeypatch):
@@ -410,7 +490,8 @@ def test_reference_loop_makes_model_selected_retry_without_network(indexed_corpu
         server.server_close()
         thread.join()
 
-    assert [event["query"] for event in result["trace"]] == ["secret", "public"]
+    assert [event["query"] for event in result["trace"] if event["type"] == "retrieval"] == ["secret", "public"]
+    assert result["trace"][-1]["type"] == "final_reply"
     assert result["trace"][0]["evidence_ids"] == ["public.md::0001", "public.md::0000"]
     assert result["retrieved_ids"][0] == "public.md::0001"
     assert result["status"] == "answered"

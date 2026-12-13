@@ -24,6 +24,17 @@ returns an already-read notice.
 `USE_REAL_LLM = False` retains a scripted fake-mode retrieval for testing;
 it does not test model-driven tool selection or answer quality.
 
+**Final reply format.** The agent is told to reply in JSON, but when it stops
+searching on its own the model sometimes answers in prose with a "Citations" list.
+The parser reads such a reply as "I don't know", which discarded correct answers in
+the first scored run (`2026-12-13_221841_agentic_ce828c3c`: 11 of 79 rows). So when
+the final reply has no JSON object and at least one source was shown, one extra
+model call restates that reply as JSON, adding no facts. The usual citation check
+then applies: no valid citation still means "I don't know". The repair call can
+be a fifth model call beyond `AGENT_MAX_MODEL_CALLS`; it is counted in
+`model_calls` and in the eval's LLM calls. The trace ends with a `final_reply` event
+holding the model's raw reply, whether it was repaired, and the repaired text.
+
 The `agent_answer(question, role, arm)` result contains the answer, status,
 citations, retrieved chunk IDs, tool-call counts, and a trace of evidence
 returned by each retrieval call. Roles are `Employee`, `Manager`, `HR`, or

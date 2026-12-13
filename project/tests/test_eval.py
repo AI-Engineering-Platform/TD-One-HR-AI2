@@ -302,6 +302,51 @@ def test_all_facts_counts_questions_with_every_required_fact_retrieved() -> None
     assert summary["by_kind"]["single_hop"]["all_facts_at_k"] == 0.5
 
 
+def test_seen_scores_count_an_agents_later_searches_beyond_the_top_k() -> None:
+    """@K reads the first k passages (the first search); *_seen reads all of them."""
+    pytest.importorskip("aieng.advanced_rag.metering")
+    row = _row("agent", "public.md", "Employees")
+    row["evidence"].append({"doc_id": "public.md", "start": 200, "end": 210, "quote": "second"})
+    row["labels"]["fact_groups"] = [[0], [1]]
+    chunks = [
+        {"chunk_id": f"other.md::{i:04d}", "doc_id": "other.md", "start": 0, "end": 5, "text": "x"}
+        for i in range(5)
+    ] + [
+        {"chunk_id": "public.md::0000", "doc_id": "public.md", "start": 0, "end": 50, "text": "first"},
+        {"chunk_id": "public.md::0001", "doc_id": "public.md", "start": 190, "end": 250, "text": "second"},
+    ]
+    register = {"public.md": {"audience": "Employees"}, "other.md": {"audience": "Employees"}}
+    # First search: 5 unrelated passages. Second search: both gold passages.
+    shown = [f"other.md::{i:04d}" for i in range(5)] + ["public.md::0000", "public.md::0001"]
+
+    def answer(_question: str, _role: str) -> dict[str, Any]:
+        return {"retrieved_ids": shown, "status": "idk", "answer": "", "citations": [],
+                "llm_called": False, "trace": []}
+
+    records, summary = evaluate([row], answer, chunks, register, k=5)
+    scores = records[0]["retrieval_scores"]
+
+    assert (scores["rate_at_k"], scores["fact_recall_at_k"]) == (0.0, 0.0)
+    assert (scores["rate_seen"], scores["fact_recall_seen"]) == (1.0, 1.0)
+    assert summary["retrieval"]["all_facts_seen"] == 1.0
+    assert summary["by_kind"]["single_hop"]["all_facts_seen"] == 1.0
+
+
+def test_seen_scores_equal_the_top_k_for_one_search() -> None:
+    """A one-search pipeline shows only its top k, so both scores agree."""
+    pytest.importorskip("aieng.advanced_rag.metering")
+    rows = [_row("found", "public.md", "Employees")]
+    chunks = [{"chunk_id": "public.md::0000", "doc_id": "public.md", "start": 0, "end": 50, "text": "first"}]
+
+    def answer(_question: str, _role: str) -> dict[str, Any]:
+        return {"retrieved_ids": ["public.md::0000"], "status": "idk", "answer": "", "citations": [],
+                "llm_called": False, "trace": []}
+
+    records, _ = evaluate(rows, answer, chunks, {"public.md": {"audience": "Employees"}})
+    scores = records[0]["retrieval_scores"]
+    assert (scores["rate_seen"], scores["fact_recall_seen"]) == (scores["rate_at_k"], scores["fact_recall_at_k"])
+
+
 def test_call_budget_reached_counts_agent_runs_that_used_every_search() -> None:
     """Budget 2: the question that searched twice reached it, without going over."""
     pytest.importorskip("aieng.advanced_rag.metering")

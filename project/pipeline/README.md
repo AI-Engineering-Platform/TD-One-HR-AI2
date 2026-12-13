@@ -137,6 +137,7 @@ Retrieval metrics are averaged over expected-answer cases. Precision always divi
 | Precision@K | Unique relevant results in the top K / K; unfilled slots are non-relevant. | Shows how much of the returned context is useful. |
 | MRR@K | Reciprocal rank of the first relevant chunk; zero when none is found. | Rewards systems that surface useful evidence early. |
 | Fact Recall@K | Required facts covered by retrieved evidence / required facts, using the gold-set scorer. | Checks coverage when multiple passages express the same fact. |
+| Rate, Fact Recall and All Facts over the passages shown (`rate_seen`, `fact_recall_seen`, `all_facts_seen`) | The same scores over every retrieved ID, not only the first K. | The @K scores read the first K IDs, which for the agent are its first search only. For a one-search pipeline the two agree. `compare_runs` reports these. |
 | Abstention Rate | `ABSTAIN` responses / all evaluated questions. | Tracks how often the system declines to answer. |
 | Correct / False Abstention Rate | Abstentions on expected-`ABSTAIN` cases / expected-`ABSTAIN`; abstentions on expected-`ANSWER` cases / expected-`ANSWER`. | Distinguishes safe refusals from missed answers and unnecessary refusals. |
 | Access Violation Count | Executions exposing unauthorized or unmapped evidence in results, context, traces, or citations. | Verifies permissions independently of the pipeline's own checks. |
