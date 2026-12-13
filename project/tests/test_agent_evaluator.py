@@ -378,6 +378,7 @@ def test_agentic_rejects_disabling_its_threshold(monkeypatch):
     ("grep", {"grep_search"}),
     ("grep-open", {"grep_search", "open_chunk"}),
     ("dense-grep-open", {"dense_search", "grep_search", "open_chunk"}),
+    ("dense-around", {"dense_search", "read_around"}),
 ])
 def test_real_agent_loop_receives_only_arm_tools_and_limits(indexed_corpus, monkeypatch, arm, expected):
     class FakeLoop:
@@ -497,3 +498,86 @@ def test_reference_loop_makes_model_selected_retry_without_network(indexed_corpu
     assert result["status"] == "answered"
     assert result["model_calls"] == 3
     assert all("secret.md::0000" not in json.dumps(request) for request in requests)
+
+
+def _add_third_public_chunk(index, audience="Employee"):
+    index.chunks.append({
+        "chunk_id": "public.md::0002", "doc_id": "public.md", "audience": audience,
+        "start": 20, "end": 30, "text": "third text",
+    })
+
+
+def test_read_around_shows_both_neighbours_as_new_citable_sources(indexed_corpus):
+    index, _ = indexed_corpus
+    _add_third_public_chunk(index)
+    session = agent_tools.AgentToolSession("Employee", "dense-around", max_tool_calls=3)
+    session.sources["public.md::0001"] = 1
+    result = session.read_around(1)
+    assert [(item["position"], item["source"], item["text"]) for item in result["passages"]] == [
+        ("before", 2, "first text"), ("after", 3, "third text"),
+    ]
+    assert session.sources == {"public.md::0001": 1, "public.md::0000": 2, "public.md::0002": 3}
+    assert session.trace[-1]["evidence_ids"] == ["public.md::0000", "public.md::0002"]
+    assert session.calls == 1 and session.retrieval_calls == 0
+
+
+def test_read_around_at_a_document_edge_and_beside_seen_passages(indexed_corpus):
+    session = agent_tools.AgentToolSession("Employee", "dense-around", max_tool_calls=3)
+    session.sources.update({"public.md::0000": 1, "public.md::0001": 2})
+    result = session.read_around(1)
+    # No chunk before the first one; the one after was already shown, so no text again.
+    assert result["passages"] == [{"source": 2, "position": "after", "note": "Already shown above."}]
+    assert session.trace[-1]["evidence_ids"] == []
+    assert session.read_around(2)["passages"][0]["position"] == "before"
+
+
+def test_read_around_hides_passages_the_role_cannot_see(indexed_corpus):
+    index, _ = indexed_corpus
+    _add_third_public_chunk(index, audience="HR")
+    employee = agent_tools.AgentToolSession("Employee", "dense-around", max_tool_calls=3)
+    employee.sources["public.md::0001"] = 1
+    result = employee.read_around(1)
+    assert [item["position"] for item in result["passages"]] == ["before"]
+    assert "public.md::0002" not in employee.sources
+    assert "public.md::0002" not in json.dumps(result)
+    hr = agent_tools.AgentToolSession("HR", "dense-around", max_tool_calls=3)
+    hr.sources["public.md::0001"] = 1
+    assert [item["position"] for item in hr.read_around(1)["passages"]] == ["before", "after"]
+
+    stale = agent_tools.AgentToolSession("Employee", "dense-around", max_tool_calls=3)
+    stale.sources["secret.md::0000"] = 1
+    with pytest.raises(ValueError, match="no longer available"):
+        stale.read_around(1)
+
+
+def test_read_around_needs_a_shown_source_and_counts_against_the_budget(indexed_corpus):
+    session = agent_tools.AgentToolSession("Employee", "dense-around", max_tool_calls=2)
+    assert "not returned by a search" in session.read_around(1)["error"]
+    session.sources["public.md::0000"] = 1
+    assert session.read_around(1)["passages"]
+    assert "budget exhausted" in session.read_around(1)["error"]
+    assert session.trace[-1]["type"] == "tool_limit"
+
+
+def test_agent_can_cite_a_passage_only_read_around_showed(indexed_corpus, monkeypatch):
+    index, _ = indexed_corpus
+    _add_third_public_chunk(index)
+
+    def search(self, query):
+        return SearchResult(query, "dense", [{**index.chunks[1], "score": 0.9}], 1, "dense")
+
+    def run(question, session):
+        session.dense_search("query")
+        session.read_around(1)
+        return SimpleNamespace(
+            final_text='{"answer":"found","citations":[3],"not_stated":false}', text="", model_calls=3,
+        )
+
+    monkeypatch.setattr(agent_tools.DenseSearchTool, "search", search)
+    monkeypatch.setattr(agent_module, "USE_REAL_LLM", True)
+    monkeypatch.setattr(agent_module, "_run_agent_loop", run)
+    result = agent_answer("question", "Employee", "dense-around")
+    assert result["status"] == "answered"
+    assert result["citations"] == ["public.md::0002"]
+    assert result["retrieved_ids"] == ["public.md::0001", "public.md::0000", "public.md::0002"]
+    assert result["tool_calls"] == 2 and result["retrieval_calls"] == 1

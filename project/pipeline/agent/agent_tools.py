@@ -271,3 +271,52 @@ class AgentToolSession:
             if result["text"] != text:
                 result["note"] = "Chunk truncated at the tool output limit."
             return result
+
+    def read_around(self, source: int) -> dict[str, Any]:
+        """Read the passages just before and after a source you were shown, from the same document.
+
+        Use it when a source comes from the right document but does not state the answer:
+        the answer is often in the next rows of a table or the next section.
+        """
+        with self._lock:
+            if not self._begin("read_around", str(source)):
+                return {"error": "Tool-call budget exhausted. Answer from what you have read."}
+            event: dict[str, Any] = {
+                "type": "tool", "tool": "read_around", "query": str(source),
+                "evidence_ids": [], "tool_calls": 1, "retrieval_calls": 0,
+            }
+            self.trace.append(event)
+            chunk_id = next((key for key, number in self.sources.items() if number == source), None)
+            if chunk_id is None:
+                return {"error": "Source was not returned by a search."}
+            by_id = {item["chunk_id"]: item for item in get_index().chunks}
+            visible = VISIBLE_TO[self.role]
+            chunk = by_id.get(chunk_id)
+            if chunk is None or chunk["audience"] not in visible:
+                raise ValueError("Source is no longer available to this role")
+            doc_id, position = chunk_id.rsplit("::", 1)
+            response: dict[str, Any] = {"source": source, "passages": []}
+            for offset, where in ((-1, "before"), (1, "after")):
+                neighbour_id = f"{doc_id}::{int(position) + offset:04d}"
+                neighbour = by_id.get(neighbour_id)
+                # A passage the role can't see is left out silently: saying it
+                # exists would itself leak that a restricted passage is there.
+                if (neighbour is None or neighbour["doc_id"] != chunk["doc_id"]
+                        or neighbour["audience"] not in visible):
+                    continue
+                if neighbour_id in self.sources:
+                    response["passages"].append({
+                        "source": self.sources[neighbour_id], "position": where,
+                        "note": "Already shown above.",
+                    })
+                    continue
+                number = len(self.sources) + 1
+                self.sources[neighbour_id] = number
+                event["evidence_ids"].append(neighbour_id)
+                response["passages"].append({
+                    "source": number, "position": where, "chunk_id": neighbour_id,
+                    "text": neighbour["text"],
+                })
+            if not response["passages"]:
+                response["note"] = "No other passages in this document."
+            return response

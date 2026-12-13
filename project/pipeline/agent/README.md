@@ -7,6 +7,8 @@ calls, and when to answer. `AGENT_ARM` selects the available tools:
 - `grep`: regex search returning chunks.
 - `grep-open`: regex search returning previews, plus open.
 - `dense-grep-open`: dense search, grep scoped to dense results, and open.
+- `dense-around`: dense search, plus `read_around(source)`, which returns the
+  chunks just before and after a source already shown, from the same document.
 
 All tools use the caller's role; open checks access again. Dense searches
 below `THRESHOLD` return no results to the model. Grep's score of 1.0 is a
@@ -20,6 +22,17 @@ response at the model-call limit and uses the reference prompt-size and
 read-before-answer guards. Tool outputs are capped at approximately 4,000
 tokens, broad grep results request a narrower query, and reopening a chunk
 returns an already-read notice.
+
+**Reading around a source.** Dense search often finds the right document but not
+the chunk that holds the answer: in the HR Policy Committee minutes the votes are
+table rows ("D1 | Approved … | For 7, Against 2") whose wording is far from "how did
+the committee vote", so rewording the query returns the same chunks. `read_around`
+reads on from a found chunk instead, as a person would scroll. Neighbours become new
+numbered sources the model can cite, and the eval counts them as passages shown.
+The source must have been shown by a search, and each neighbour is checked against
+the role again; one the role can't see is left out without a word, since saying it
+exists would itself leak. A neighbour already shown is returned as a note without
+its text. Each call counts as one tool call against `AGENT_MAX_SEARCHES`.
 
 `USE_REAL_LLM = False` retains a scripted fake-mode retrieval for testing;
 it does not test model-driven tool selection or answer quality.

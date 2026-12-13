@@ -61,17 +61,25 @@ def _run_agent_loop(question: str, session: AgentToolSession) -> Any:
     from aieng.advanced_rag.agents.loop import AgentLoop
 
     tools = []
-    if session.arm in ("dense", "dense-grep-open"):
+    if session.arm in ("dense", "dense-grep-open", "dense-around"):
         tools.append(session.dense_search)
     if session.arm in ("grep", "grep-open", "dense-grep-open"):
         tools.append(session.grep_search)
     if session.arm in ("grep-open", "dense-grep-open"):
         tools.append(session.open_chunk)
+    if session.arm == "dense-around":
+        tools.append(session.read_around)
+    read_around_hint = (
+        "If a source is from the right document but does not state the answer, "
+        "read around it before searching again. "
+        if session.arm == "dense-around" else ""
+    )
     instruction = (
         "Answer the question using only information returned by your tools. "
         "Search before answering; choose queries and search again if needed. "
         "Grep accepts a regex; use a distinctive term, not a whole question. "
         "For sources returned as previews, open the sources before relying on them. "
+        f"{read_around_hint}"
         "Cite source numbers returned by the tools, never invent a source. "
         "If the evidence is insufficient, set not_stated to true and answer to an empty string. "
         'Return only JSON: {"answer": "text", "citations": [1], "not_stated": false}.'

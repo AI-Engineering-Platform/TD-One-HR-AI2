@@ -8,6 +8,7 @@ Available arms:
 - 'grep': Grep search
 - 'grep-open': Grep search and open
 - 'dense-grep-open': Dense search, grep within dense results, and open
+- 'dense-around': Dense search, and read the passages around a found source
 """
 
 from __future__ import annotations
@@ -58,6 +59,12 @@ AGENT_ARMS = {
         tool_type="hybrid",
         use_refinement=True,
         fallback_tool="grep",
+    ),
+    "dense-around": AgentArm(
+        name="dense-around",
+        description="Dense search, and read the passages around a found source",
+        tool_type="dense",
+        use_refinement=False,
     ),
 }
 
