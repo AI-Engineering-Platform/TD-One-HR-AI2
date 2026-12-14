@@ -148,6 +148,7 @@ def main() -> None:
     )
     from project.pipeline.answer import answer  # noqa: PLC0415
     from project.pipeline.eval import (  # noqa: PLC0415
+        _case,
         evaluate,
         judge_with_llm,  # noqa: PLC0415
         load_dataset,
@@ -158,6 +159,7 @@ def main() -> None:
     )
     from project.pipeline.index import get_index, load_register  # noqa: PLC0415
     from project.pipeline.search import score_cutoff  # noqa: PLC0415
+    from project.pipeline.progress import Progress  # noqa: PLC0415
     from project.pipeline.sections import load_sections  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -182,18 +184,22 @@ def main() -> None:
     runner = functools.partial(answer, use_threshold=False) if args.no_threshold else answer
     index = get_index()
     register = load_register()
+    # One bar for both steps: answer every question, then grade the answerable ones.
+    graded = sum(_case(row, register)[3] == "ANSWER" for row in rows) if use_judge else 0
+    progress = Progress(len(rows) + graded)
 
     def run() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        progress.show("Answering", force=True)
         return evaluate(
             rows,
-            runner,
+            progress.counting(runner, "Answering"),
             index.chunks,
             register,
             mode="end_to_end",
             k=TOP_K,
             pipeline=pipeline,
             max_tool_calls=max_tool_calls,
-            judge=judge_with_llm if use_judge else None,
+            judge=progress.counting(judge_with_llm, "Grading") if use_judge else None,
             llm_model=LLM_MODEL if USE_REAL_LLM else None,
             reference_price=REFERENCE_PRICE if USE_REAL_LLM else None,
         )
@@ -208,6 +214,7 @@ def main() -> None:
     else:
         records, summary = run()
         judge_usd = None
+    progress.finish()
 
     section_of = load_sections(dataset) if args.rows == "all" else None
     if section_of is not None:

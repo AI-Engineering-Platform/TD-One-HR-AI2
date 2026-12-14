@@ -9,6 +9,7 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 | `answer.py` | `answer(question, role)`: dispatches baseline, hybrid or agentic answering |
 | `threshold.py` | Picks the "I don't know" cutoff on the Stage 1 tuning half: `THRESHOLD`, or `RERANK_THRESHOLD` with `--pipeline hybrid_rerank` |
 | `compare_runs.py` | Compares two saved runs (overall, by question type, rows whose outcome changed), including the grader's two support scores: answer claims backed by the passages shown, and cited claims backed by their source; reads run folders only |
+| `progress.py` | The 0-100% bar `run_eval` prints to stderr while it answers and grades (one line per 10% when the output goes to a file) |
 | `sections.py` | Splits the 79 tested gold rows (all but the 4 French ones) into the sections an all-rows run (`run_eval --rows all`) reports separately: Main test, Multi-document, Tuning set, Old and draft policies |
 | `llm.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
 | `eval.py` | Runs retrieval-only or end-to-end evaluation, scores metrics, checks access, and saves run reports |
