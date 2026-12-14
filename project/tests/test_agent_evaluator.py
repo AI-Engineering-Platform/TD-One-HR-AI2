@@ -581,3 +581,23 @@ def test_agent_can_cite_a_passage_only_read_around_showed(indexed_corpus, monkey
     assert result["citations"] == ["public.md::0002"]
     assert result["retrieved_ids"] == ["public.md::0001", "public.md::0000", "public.md::0002"]
     assert result["tool_calls"] == 2 and result["retrieval_calls"] == 1
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_strict_answer_rules_reach_the_agent_only_when_enabled(indexed_corpus, monkeypatch, strict):
+    seen = {}
+
+    class FakeLoop:
+        def __init__(self, tools, **options):
+            seen.update(options)
+
+        async def arun(self, question):
+            return SimpleNamespace(final_text="", text="", model_calls=1)
+
+    monkeypatch.setitem(sys.modules, "aieng.advanced_rag.agents.loop", SimpleNamespace(AgentLoop=FakeLoop))
+    monkeypatch.setattr(agent_module, "USE_REAL_LLM", True)
+    monkeypatch.setattr(agent_module, "AGENT_STRICT_ANSWER", strict)
+    agent_answer("question", "Employee", "dense-around")
+    for key in ("instruction", "budget_message"):
+        assert (agent_module.STRICT_ANSWER_RULES in seen[key]) is strict
+    assert seen["instruction"].rstrip().endswith('"not_stated": false}.')

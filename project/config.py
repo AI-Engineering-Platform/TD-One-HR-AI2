@@ -170,4 +170,9 @@ AGENT_ARM = "dense"  # dense, grep, grep-open, dense-grep-open, or dense-around
 AGENT_MAX_SEARCHES = 3  # Current agent arms count all tool calls, including open and read_around.
 AGENT_MAX_MODEL_CALLS = 4  # plus at most 1 call restating a prose final reply as JSON
 AGENT_TIMEOUT_SECONDS = 120
+# Feature B, step 1: tell the agent to answer only when a passage states the detail
+# asked for (no related substitute) and to cite every passage it uses.
+# Tried and not kept (free run 2026-12-14_002143_agentic_b9e0e09b): 5 more answerable
+# questions refused as "not stated", and hr-068 still answered. Leave False.
+AGENT_STRICT_ANSWER = False
 AGENT_ARMS_TO_EVALUATE = None  # None evaluates all configured arms

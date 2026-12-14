@@ -13,7 +13,7 @@ from typing import Any
 from project.pipeline.agent.agent_arms import AGENT_ARMS, AgentExecutor
 from project.pipeline.agent.agent_tools import AgentToolSession, SearchResult
 from project.config import (
-    AGENT_MAX_MODEL_CALLS, AGENT_TIMEOUT_SECONDS, IDK_ANSWER, LLM_MAX_TOKENS,
+    AGENT_MAX_MODEL_CALLS, AGENT_STRICT_ANSWER, AGENT_TIMEOUT_SECONDS, IDK_ANSWER, LLM_MAX_TOKENS,
     LLM_MODEL, THRESHOLD, USE_REAL_LLM,
 )
 from project.pipeline.llm import (
@@ -57,6 +57,20 @@ def _final_reply(question: str, reply: str, source_count: int) -> tuple[str, boo
     return call_real_llm(build_format_repair_prompt(question, reply, source_count)), True
 
 
+# Feature B, step 1 (AGENT_STRICT_ANSWER). Aimed at two failures: answering a
+# question about one detail with a related one (asked what is due within 2 days,
+# answered with the 5-day item), and a correct answer with no source numbers,
+# which the citation check must refuse.
+STRICT_ANSWER_RULES = (
+    "Answer only if a passage states the answer to the question as asked. "
+    "If the question asks for a specific detail (a number, deadline, name, approver "
+    "or condition) and no passage states that detail, do not answer with a related "
+    "detail instead: set not_stated to true. "
+    "List in citations the source number of every passage your answer relies on; "
+    "an answer without citations is discarded. "
+)
+
+
 def _run_agent_loop(question: str, session: AgentToolSession) -> Any:
     from aieng.advanced_rag.agents.loop import AgentLoop
 
@@ -81,11 +95,13 @@ def _run_agent_loop(question: str, session: AgentToolSession) -> Any:
         "For sources returned as previews, open the sources before relying on them. "
         f"{read_around_hint}"
         "Cite source numbers returned by the tools, never invent a source. "
+        f"{STRICT_ANSWER_RULES if AGENT_STRICT_ANSWER else ''}"
         "If the evidence is insufficient, set not_stated to true and answer to an empty string. "
         'Return only JSON: {"answer": "text", "citations": [1], "not_stated": false}.'
     )
     final_instruction = (
         "The call budget is exhausted. Answer only from evidence already read. "
+        f"{STRICT_ANSWER_RULES if AGENT_STRICT_ANSWER else ''}"
         'Return JSON: {"answer": "text or empty", "citations": [1], "not_stated": false}. '
         "If insufficient, use an empty answer and set not_stated to true."
     )
