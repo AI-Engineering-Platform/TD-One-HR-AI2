@@ -104,6 +104,27 @@ def leaks(row: Mapping[str, str]) -> int:
     return len(json.loads(row["context_leaks"] or "[]")) + len(json.loads(row["answer_leaks"] or "[]"))
 
 
+def support(rows: Sequence[Mapping[str, str]], key: str) -> tuple[int, int] | None:
+    """Sum the grader's (supported, total) counts for ``key`` over the graded rows.
+
+    ``grounded_claims``: answer claims backed by the passages shown.
+    ``citation_pairs``: claim-citation pairs where the cited passage backs the claim;
+    citations to passages that weren't shown count as unsupported, as in the eval
+    summary's ``citation_correctness``. None when no row was graded.
+    """
+    supported = total = graded = 0
+    for row in rows:
+        judge = json.loads(row.get("judge") or "null")
+        if not isinstance(judge, dict) or not isinstance(judge.get(key), dict):
+            continue
+        graded += 1
+        supported += int(judge[key]["supported"])
+        total += int(judge[key]["total"])
+        if key == "citation_pairs":
+            total += int(row.get("invalid_citations") or 0)
+    return (supported, total) if graded else None
+
+
 def _average(rows: Sequence[Mapping[str, str]], key: str) -> float | None:
     """Average one numeric column over the rows that have it (older runs may not)."""
     values = [float(r[key]) for r in rows if r.get(key) not in (None, "")]
@@ -131,6 +152,8 @@ def tally(rows: Sequence[Mapping[str, str]], cutoff: float) -> dict[str, Any]:
         "all_facts": sum(f == 1 for f in recalls),
         "fact_rows": len(recalls),
         "leaks": sum(leaks(r) for r in rows),
+        "grounded": support(rows, "grounded_claims"),
+        "cited": support(rows, "citation_pairs"),
         "llm_calls": _average(rows, "llm_calls"),
         "searches": _average(rows, "retrieval_calls"),
         "tokens": _average(rows, "system_tokens"),
@@ -153,6 +176,11 @@ def _cell(t: Mapping[str, Any], key: str) -> str:
         return f"{t['hits']}/{t['hit_rows']}" if t["hit_rows"] else "–"
     if key in ("fact_recall", "all_facts"):
         return _fact_cell(t, key)
+    if key in ("grounded", "cited"):
+        if not t[key] or not t[key][1]:
+            return "–"
+        supported, total = t[key]
+        return f"{supported / total:.0%} ({supported}/{total})"
     if key in COST_FORMATS:
         return "–" if t[key] is None else COST_FORMATS[key].format(t[key])
     return str(t[key])
@@ -282,6 +310,8 @@ def _block(
         ("fact_recall", "Fact recall in the passages shown (mean)"),
         ("all_facts", "All required facts in the passages shown"),
         ("leaks", "Leaks (context + answer)"),
+        ("grounded", "Answer claims backed by the passages shown"),
+        ("cited", "Cited claims backed by their source"),
     ):
         lines.append(f"| {name} | {_cell(ta, key)} | {_cell(tb, key)} |")
     for key, name in (("latency_p50_seconds", "Latency p50"), ("latency_p95_seconds", "Latency p95")):

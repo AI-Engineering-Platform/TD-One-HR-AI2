@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from project.pipeline import compare_runs
 from project.pipeline.compare_runs import _cell, fact_recall, hit, outcome, tally, type_of_row
 
 
@@ -151,3 +152,18 @@ def test_a_run_saved_before_the_reference_price_compares_with_one_after():
     a["setup"]["reference_price"] = PRICE | {"input_usd_per_million": 5.0}
     with pytest.raises(ValueError, match="different reference prices"):
         compare(a, b, {"t": "answerable"})
+
+
+def test_support_scores_sum_the_graders_counts_and_count_bad_citations_as_unsupported():
+    rows = [
+        {"judge": json.dumps({"grounded_claims": {"supported": 2, "total": 2},
+                              "citation_pairs": {"supported": 1, "total": 2}}), "invalid_citations": "1"},
+        {"judge": json.dumps({"grounded_claims": {"supported": 1, "total": 2},
+                              "citation_pairs": {"supported": 2, "total": 2}}), "invalid_citations": "0"},
+        {"judge": "", "invalid_citations": "3"},  # not graded: left out
+    ]
+    assert compare_runs.support(rows, "grounded_claims") == (3, 4)
+    assert compare_runs.support(rows, "citation_pairs") == (3, 5)
+    assert compare_runs.support([{"judge": ""}], "citation_pairs") is None
+    assert compare_runs._cell({"cited": (3, 5)}, "cited") == "60% (3/5)"
+    assert compare_runs._cell({"cited": None}, "cited") == "–"
