@@ -18,6 +18,7 @@ from project.config import (
 )
 from project.pipeline.agent.agent import agent_answer
 from project.pipeline.agent.agent_arms import AGENT_ARMS
+from project.pipeline.agent.agent_tools import old_version_chunks
 from project.pipeline.eval import evaluate, load_dataset, save_run, sha256_directory, sha256_file
 from project.pipeline.index import get_index, load_register
 from project.pipeline.run_eval import select_day1_rows
@@ -94,7 +95,8 @@ def evaluate_all_arms(
 
     summaries = {}
     for arm in selected:
-        records, summary = _run_arm(arm, rows, chunks, register)
+        old_chunks = old_version_chunks(arm)
+        records, summary = _run_arm(arm, rows, [*chunks, *old_chunks], register)
         summaries[arm] = summary
         if summary["failed_count"]:
             print(f"Warning: {arm} failed for {summary['failed_count']} questions.")
@@ -104,6 +106,12 @@ def evaluate_all_arms(
                 "pipeline": f"agent-{arm}",
                 "max_tool_calls": AGENT_ARMS[arm].max_tool_calls,
             }
+            if old_chunks:
+                old_doc_ids = sorted({chunk["doc_id"] for chunk in old_chunks})
+                arm_setup["old_version_doc_ids"] = old_doc_ids
+                arm_setup["corpus_sha256"] = sha256_directory(
+                    CORPUS_DIR, [*setup["indexed_doc_ids"], *old_doc_ids, "policy_register.csv"]
+                )
             run_dir = save_run(records, summary, RUNS_DIR, setup=arm_setup)
             print(f"Results saved for arm '{arm}' to: {run_dir}")
     return summaries

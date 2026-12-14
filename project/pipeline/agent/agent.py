@@ -11,7 +11,7 @@ import json
 from typing import Any
 
 from project.pipeline.agent.agent_arms import AGENT_ARMS, AgentExecutor
-from project.pipeline.agent.agent_tools import AgentToolSession, SearchResult
+from project.pipeline.agent.agent_tools import DRAFT_ARMS, OLD_VERSION_ARMS, AgentToolSession, SearchResult
 from project.config import (
     AGENT_MAX_MODEL_CALLS, AGENT_STRICT_ANSWER, AGENT_TIMEOUT_SECONDS, IDK_ANSWER, LLM_MAX_TOKENS,
     LLM_MODEL, THRESHOLD, USE_REAL_LLM,
@@ -71,22 +71,47 @@ STRICT_ANSWER_RULES = (
 )
 
 
+# Feature A: only for arms with search_old_versions. Old and draft documents are not
+# in force, so the agent must never give one as the current rule.
+OLD_VERSIONS_RULES = (
+    "Search current policies first. Use search_old_versions only when the question asks "
+    "about a past rule, an earlier version, or a proposal or draft. Never present an old "
+    "or draft document as the current rule: say which old version or draft it is, and "
+    "give the current rule from a current policy if you found one. "
+)
+
+# Feature A, step 2: dense search results may carry matching drafts.
+DRAFT_RULES = (
+    "A dense search may also return drafts: proposals that are not approved and not in "
+    "force. If a draft is about what the question asks, mention it, cite it, and say it is "
+    "a proposal that is not approved; never give it as the current rule. "
+)
+
+# Only this arm gets DRAFT_RULES. dense-around-drafts adds no instruction line, so
+# for a question with no matching draft its prompt is exactly dense-around's.
+DRAFT_RULE_ARMS = frozenset({"dense-around-old-drafts"})
+
+AROUND_ARMS = frozenset({"dense-around", *OLD_VERSION_ARMS, *DRAFT_ARMS})
+
+
 def _run_agent_loop(question: str, session: AgentToolSession) -> Any:
     from aieng.advanced_rag.agents.loop import AgentLoop
 
     tools = []
-    if session.arm in ("dense", "dense-grep-open", "dense-around"):
+    if session.arm in ("dense", "dense-grep-open", *AROUND_ARMS):
         tools.append(session.dense_search)
     if session.arm in ("grep", "grep-open", "dense-grep-open"):
         tools.append(session.grep_search)
     if session.arm in ("grep-open", "dense-grep-open"):
         tools.append(session.open_chunk)
-    if session.arm == "dense-around":
+    if session.arm in AROUND_ARMS:
         tools.append(session.read_around)
+    if session.arm in OLD_VERSION_ARMS:
+        tools.append(session.search_old_versions)
     read_around_hint = (
         "If a source is from the right document but does not state the answer, "
         "read around it before searching again. "
-        if session.arm == "dense-around" else ""
+        if session.arm in AROUND_ARMS else ""
     )
     instruction = (
         "Answer the question using only information returned by your tools. "
@@ -94,6 +119,8 @@ def _run_agent_loop(question: str, session: AgentToolSession) -> Any:
         "Grep accepts a regex; use a distinctive term, not a whole question. "
         "For sources returned as previews, open the sources before relying on them. "
         f"{read_around_hint}"
+        f"{OLD_VERSIONS_RULES if session.arm in OLD_VERSION_ARMS else ''}"
+        f"{DRAFT_RULES if session.arm in DRAFT_RULE_ARMS else ''}"
         "Cite source numbers returned by the tools, never invent a source. "
         f"{STRICT_ANSWER_RULES if AGENT_STRICT_ANSWER else ''}"
         "If the evidence is insufficient, set not_stated to true and answer to an empty string. "
