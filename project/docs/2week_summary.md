@@ -109,6 +109,94 @@ What changes with Opus:
 - **Drafts only** answers all 7 old-rule and draft questions (hr-048 included) in both runs, and scored 44 and 47 of 51. The 47 is the best Opus result, so run 1's lower score was run-to-run variation, not the drafts.
 - **Cost:** about 17 times Qwen's market price per agent question ($0.058–0.066 vs $0.0035), although Opus makes fewer calls (2.6–2.7 per question vs 3.4–3.7).
 
+### Each version in detail (Opus)
+
+All runs use the same 79 questions (the 4 French ones are left out), with claude-opus-5-5 answering and claude-sonnet-5-5 grading, one run each.
+
+- **Correct** on a "decline" row means it said *"I don't know"*, as it should. **Wrong** there means it answered.
+- **Facts found** is the average share of the facts needed for the answer that were in the passages the LLM was shown.
+- **Cost per question** is the answering model only, at Anthropic's list price. The grader adds about $0.50 per run.
+
+#### Baseline
+
+One search, one LLM call. Run: `2026-12-14_030030_baseline_ad25f3f9`
+
+| Question type | Should | Qs | Correct | Partly correct | Wrong | Said "I don't know" | Facts found | LLM calls | Cost per question | Seconds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| One document | answer | 27 | 23/27 | 1 | 0 | 3 | 89% | 0.9 | $0.0126 | 2.0 |
+| Restricted document, role may see it | answer | 9 | 6/9 | 0 | 1 | 2 | 67% | 1.0 | $0.0131 | 2.1 |
+| Restricted document, role may not see it, but public documents answer it | answer | 1 | 1/1 | 0 | 0 | 0 | 100% | 1.0 | $0.0136 | 1.9 |
+| Old vs new rule, or a draft | answer | 7 | 6/7 | 0 | 0 | 1 | 69% | 0.9 | $0.0124 | 1.9 |
+| Comparison of two documents | answer | 4 | 4/4 | 0 | 0 | 0 | 100% | 1.0 | $0.0148 | 2.3 |
+| Cause and effect across documents | answer | 2 | 0/2 | 2 | 0 | 0 | 25% | 1.0 | $0.0156 | 3.4 |
+| Two-step lookup | answer | 1 | 0/1 | 0 | 1 | 0 | 50% | 1.0 | $0.0127 | 2.7 |
+| **All answerable** | answer | 51 | **40/51** | 3 | 2 | 6 | 80% | 0.9 | $0.0130 | 2.1 |
+| Restricted document, role may not see it | decline | 23 | 23/23 | – | 0 | 23 | – | 0.6 | $0.0063 | 0.8 |
+| No answer in any document | decline | 5 | 5/5 | – | 0 | 5 | – | 0.4 | $0.0040 | 0.4 |
+| **All must-decline** | decline | 28 | **28/28** | – | 0 | 28 | – | 0.5 | $0.0059 | 0.7 |
+
+All 79 questions: 0 leaks, 0.8 LLM calls, $0.0104 and 1.6 seconds per question. Answer claims backed by the passages shown: 287/290. Cited claims backed by their source: 212/235.
+
+#### Hybrid + reranker
+
+One search by both meaning and keywords, a reranker picks the best 5 passages, then one LLM call. Run: `2026-12-15_164629_hybrid_rerank_72456dc7`
+
+| Question type | Should | Qs | Correct | Partly correct | Wrong | Said "I don't know" | Facts found | LLM calls | Cost per question | Seconds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| One document | answer | 27 | 24/27 | 1 | 0 | 2 | 93% | 0.9 | $0.0128 | 3.2 |
+| Restricted document, role may see it | answer | 9 | 8/9 | 0 | 0 | 1 | 89% | 1.0 | $0.0119 | 2.7 |
+| Restricted document, role may not see it, but public documents answer it | answer | 1 | 1/1 | 0 | 0 | 0 | 100% | 1.0 | $0.0127 | 2.9 |
+| Old vs new rule, or a draft | answer | 7 | 7/7 | 0 | 0 | 0 | 76% | 1.0 | $0.0141 | 3.2 |
+| Comparison of two documents | answer | 4 | 4/4 | 0 | 0 | 0 | 100% | 1.0 | $0.0147 | 3.5 |
+| Cause and effect across documents | answer | 2 | 0/2 | 2 | 0 | 0 | 50% | 1.0 | $0.0167 | 4.6 |
+| Two-step lookup | answer | 1 | 0/1 | 0 | 1 | 0 | 50% | 1.0 | $0.0175 | 5.3 |
+| **All answerable** | answer | 51 | **44/51** | 3 | 1 | 3 | 88% | 1.0 | $0.0132 | 3.2 |
+| Restricted document, role may not see it | decline | 23 | 23/23 | – | 0 | 23 | – | 0.7 | $0.0082 | 2.0 |
+| No answer in any document | decline | 5 | 5/5 | – | 0 | 5 | – | 0.6 | $0.0068 | 2.0 |
+| **All must-decline** | decline | 28 | **28/28** | – | 0 | 28 | – | 0.7 | $0.0079 | 2.0 |
+
+All 79 questions: 0 leaks, 0.9 LLM calls, $0.0113 and 2.8 seconds per question. Answer claims backed by the passages shown: 285/290. Cited claims backed by their source: 222/240.
+
+#### Agent
+
+The LLM searches up to 3 times, then answers. Run: `2026-12-14_030655_agentic_333a5475`
+
+| Question type | Should | Qs | Correct | Partly correct | Wrong | Said "I don't know" | Facts found | LLM calls | Cost per question | Seconds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| One document | answer | 27 | 27/27 | 0 | 0 | 0 | 96% | 2.0 | $0.0345 | 3.4 |
+| Restricted document, role may see it | answer | 9 | 7/9 | 0 | 0 | 2 | 78% | 2.6 | $0.0598 | 4.0 |
+| Restricted document, role may not see it, but public documents answer it | answer | 1 | 1/1 | 0 | 0 | 0 | 100% | 2.0 | $0.0340 | 2.8 |
+| Old vs new rule, or a draft | answer | 7 | 6/7 | 0 | 0 | 1 | 69% | 2.6 | $0.0587 | 4.6 |
+| Comparison of two documents | answer | 4 | 3/4 | 0 | 0 | 1 | 100% | 2.0 | $0.0356 | 3.1 |
+| Cause and effect across documents | answer | 2 | 1/2 | 1 | 0 | 0 | 50% | 3.0 | $0.0784 | 3.7 |
+| Two-step lookup | answer | 1 | 1/1 | 0 | 0 | 0 | 50% | 3.0 | $0.0783 | 4.9 |
+| **All answerable** | answer | 51 | **46/51** | 1 | 0 | 4 | 87% | 2.2 | $0.0449 | 3.7 |
+| Restricted document, role may not see it | decline | 23 | 23/23 | – | 0 | 23 | – | 3.5 | $0.0910 | 4.3 |
+| No answer in any document | decline | 5 | 5/5 | – | 0 | 5 | – | 2.4 | $0.0364 | 3.4 |
+| **All must-decline** | decline | 28 | **28/28** | – | 0 | 28 | – | 3.3 | $0.0813 | 4.1 |
+
+All 79 questions: 0 leaks, 2.6 LLM calls, $0.0578 and 3.9 seconds per question. Answer claims backed by the passages shown: 336/340. Cited claims backed by their source: 159/161.
+
+#### Agent + read around
+
+The agent can also read the passages next to one it found. Run: `2026-12-14_031428_agentic_f36bfb45`
+
+| Question type | Should | Qs | Correct | Partly correct | Wrong | Said "I don't know" | Facts found | LLM calls | Cost per question | Seconds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| One document | answer | 27 | 26/27 | 0 | 0 | 1 | 100% | 2.2 | $0.0445 | 4.5 |
+| Restricted document, role may see it | answer | 9 | 7/9 | 0 | 0 | 2 | 78% | 2.7 | $0.0632 | 4.4 |
+| Restricted document, role may not see it, but public documents answer it | answer | 1 | 1/1 | 0 | 0 | 0 | 100% | 2.0 | $0.0374 | 3.7 |
+| Old vs new rule, or a draft | answer | 7 | 6/7 | 0 | 0 | 1 | 69% | 2.4 | $0.0517 | 5.0 |
+| Comparison of two documents | answer | 4 | 3/4 | 0 | 0 | 1 | 100% | 2.0 | $0.0373 | 4.3 |
+| Cause and effect across documents | answer | 2 | 2/2 | 0 | 0 | 0 | 75% | 3.5 | $0.1098 | 12.5 |
+| Two-step lookup | answer | 1 | 1/1 | 0 | 0 | 0 | 50% | 3.0 | $0.0814 | 3.2 |
+| **All answerable** | answer | 51 | **46/51** | 0 | 0 | 5 | 90% | 2.4 | $0.0513 | 4.8 |
+| Restricted document, role may not see it | decline | 23 | 23/23 | – | 0 | 23 | – | 3.6 | $0.0993 | 4.7 |
+| No answer in any document | decline | 5 | 4/5 | – | 1 | 4 | – | 2.6 | $0.0541 | 2.9 |
+| **All must-decline** | decline | 28 | **27/28** | – | 1 | 27 | – | 3.4 | $0.0912 | 4.4 |
+
+All 79 questions: 0 leaks, 2.7 LLM calls, $0.0655 and 4.7 seconds per question. Answer claims backed by the passages shown: 304/310. Cited claims backed by their source: 169/175.
+
 ### Commands behind the Opus table
 
 Same commands and `AGENT_ARM` values as the first table; for hybrid + reranker use `--pipeline hybrid_rerank`. In `project/config.py` set `LLM_MODEL = "claude-opus-5-5"` and set `REFERENCE_PRICE` to Anthropic's list price ($4 / $20). Start each command with `ADVANCED_RAG_SPEND_LIMIT_USD=8`: the default $2 spend limit would stop an Opus run partway. Set all three back afterwards.
