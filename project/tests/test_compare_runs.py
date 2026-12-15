@@ -74,3 +74,65 @@ def test_fact_recall_cells_give_the_mean_and_the_rows_with_every_fact() -> None:
     t = tally(rows, cutoff=0.5)
     assert (_cell(t, "fact_recall"), _cell(t, "all_facts")) == ("75%", "1/2")
     assert _cell(tally([_scored(1.0)], cutoff=0.5), "fact_recall") == "–"
+
+
+def _run(name, rows, sections):
+    eff = {"latency_p50_seconds": 1.0, "latency_p95_seconds": 2.0}
+    by_section = {key: {"efficiency": eff} for key in set(sections.values())}
+    return {
+        "name": name,
+        "rows": rows,
+        "summary": {"efficiency": eff, "by_section": by_section},
+        "setup": {"pipeline": name, "threshold": 0.5, "judge_model": "j", "sections": sections},
+    }
+
+
+def test_runs_with_sections_are_reported_per_section_main_test_first():
+    from project.pipeline.compare_runs import compare  # noqa: PLC0415
+
+    rows = [_scored(1.0) | {"query_id": "u"}, _scored(0.0) | {"query_id": "t"}]
+    sections = {"u": "tuning", "t": "main_test"}
+    text = compare(_run("a", rows, sections), _run("b", rows, sections), {"u": "answerable", "t": "answerable"})
+
+    main, tuning = text.index("### Main test (1 questions)"), text.index("### Tuning set (1 questions)")
+    assert main < tuning
+    # The Main test block counts only its own row: 0/1, not the tuning row's 1/1.
+    assert "| Answered correctly | 0/1 | 0/1 |" in text[main:tuning]
+    assert "| Answered correctly | 1/1 | 1/1 |" in text[tuning:]
+    assert "| Answered correctly | 1/2 |" not in text
+
+
+def test_runs_with_different_sections_are_refused():
+    from project.pipeline.compare_runs import compare  # noqa: PLC0415
+
+    rows = [_scored(1.0) | {"query_id": "u"}]
+    with pytest.raises(ValueError, match="different sections"):
+        compare(_run("a", rows, {"u": "tuning"}), _run("b", rows, {"u": "main_test"}), {"u": "answerable"})
+
+
+PRICE = {"label": "Host X", "input_usd_per_million": 1.0, "output_usd_per_million": 2.0, "checked": "2026-12-08"}
+
+
+def test_reference_cost_is_shown_next_to_the_actual_cost_and_its_price_named():
+    from project.pipeline.compare_runs import compare  # noqa: PLC0415
+
+    rows = [_scored(1.0) | {"query_id": "t", "system_cost_usd": "0.0", "reference_cost_usd": "0.0012"}]
+    a, b = _run("a", rows, {"t": "main_test"}), _run("b", rows, {"t": "main_test"})
+    a["setup"]["reference_price"] = b["setup"]["reference_price"] = PRICE
+    text = compare(a, b, {"t": "answerable"})
+    assert "| LLM cost per question (actual) | $0.0000 | $0.0000 |" in text
+    assert "| LLM cost per question at the reference price | $0.0012 | $0.0012 |" in text
+    assert "Reference price (not what we pay): Host X, $1.0 input / $2.0 output per million tokens" in text
+
+
+def test_a_run_saved_before_the_reference_price_compares_with_one_after():
+    from project.pipeline.compare_runs import compare  # noqa: PLC0415
+
+    old = [_scored(1.0) | {"query_id": "t"}]
+    new = [old[0] | {"reference_cost_usd": "0.0012"}]
+    a, b = _run("a", old, {"t": "main_test"}), _run("b", new, {"t": "main_test"})
+    b["setup"]["reference_price"] = PRICE
+    assert "| LLM cost per question at the reference price | – | $0.0012 |" in compare(a, b, {"t": "answerable"})
+    a["setup"]["reference_price"] = PRICE | {"input_usd_per_million": 5.0}
+    with pytest.raises(ValueError, match="different reference prices"):
+        compare(a, b, {"t": "answerable"})

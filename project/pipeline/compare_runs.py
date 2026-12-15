@@ -7,6 +7,9 @@ an answer with no grade (run with --no-judge, or the grader failed) is "not grad
 A refusal counts as "by cutoff" when the top score is under the run's cutoff (no LLM
 call). Fact recall is the share of a question's required facts in the top 5.
 
+All-rows runs (``run_eval --rows all``) are reported section by section, Main test
+first, and never as one total: the tuning set's scores would flatter the headline.
+
 Run:  python -m project.pipeline.compare_runs RUN_A RUN_B      # prints Markdown
 """
 
@@ -118,6 +121,7 @@ def tally(rows: Sequence[Mapping[str, str]], cutoff: float) -> dict[str, Any]:
         "tokens": _average(rows, "system_tokens"),
         "seconds": _average(rows, "latency_seconds"),
         "cost_usd": _average(rows, "system_cost_usd"),
+        "reference_cost_usd": _average(rows, "reference_cost_usd"),
     }
 
 
@@ -152,18 +156,23 @@ COST_FORMATS = {
     "tokens": "{:,.0f}",
     "seconds": "{:.1f} s",
     "cost_usd": "${:.4f}",
+    "reference_cost_usd": "${:.4f}",
 }
 COST_ROWS = (
     ("llm_calls", "LLM calls per question"),
     ("searches", "Searches per question"),
     ("tokens", "Tokens per question"),
     ("seconds", "Seconds per question (mean)"),
-    ("cost_usd", "LLM cost per question"),
+    ("cost_usd", "LLM cost per question (actual)"),
+    ("reference_cost_usd", "LLM cost per question at the reference price"),
 )
 
 
 def _cost_by_type(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, str]) -> list[str]:
-    """Return the per-type cost table: LLM calls, searches, tokens, seconds."""
+    """Return the per-type cost table: LLM calls, searches, tokens, seconds.
+
+    ``a`` and ``b`` need ``setup`` and the ``rows`` to cover (a section's, or all).
+    """
     label_a, label_b = a["setup"]["pipeline"], b["setup"]["pipeline"]
     keys = ("llm_calls", "searches", "tokens", "seconds")
     header = " | ".join(f"{name}, {label}" for name in ("LLM calls", "Searches", "Tokens", "Seconds")
@@ -181,25 +190,76 @@ def _cost_by_type(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[s
 
 
 def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, str]) -> str:
-    """Return the comparison as Markdown tables."""
+    """Return the comparison as Markdown tables, one block per section if any."""
     ids_a = [r["query_id"] for r in a["rows"]]
     ids_b = [r["query_id"] for r in b["rows"]]
     if sorted(ids_a) != sorted(ids_b):
         raise ValueError("the two runs are on different rows")
     if a["setup"].get("judge_model") != b["setup"].get("judge_model"):
         raise ValueError("the two runs used different graders, so they can't be compared")
+    sections = a["setup"].get("sections")
+    if sections != b["setup"].get("sections"):
+        raise ValueError("the two runs split the rows into different sections")
     cut_a, cut_b = a["setup"]["threshold"], b["setup"]["threshold"]
     label_a, label_b = a["setup"]["pipeline"], b["setup"]["pipeline"]
     lines = [
         f"A = `{a['name']}` ({label_a}, cutoff {cut_a})",
         f"B = `{b['name']}` ({label_b}, cutoff {cut_b})",
         f"Grader: {a['setup'].get('judge_model')} in both.",
-        "",
-        f"| | {label_a} | {label_b} |",
-        "|---|---|---|",
     ]
+    cost_a, cost_b = a["setup"].get("judge_cost_usd_estimate"), b["setup"].get("judge_cost_usd_estimate")
+    if cost_a is not None and cost_b is not None:
+        lines.append(f"Grader cost for the whole run: ${cost_a:.2f} ({label_a}), ${cost_b:.2f} ({label_b}).")
+    lines += _reference_note(a["setup"].get("reference_price"), b["setup"].get("reference_price"))
+    if not sections:
+        lines += ["", *_block(a, b, type_of, a["summary"]["efficiency"], b["summary"]["efficiency"])]
+        return "\n".join(lines)
+
+    from project.pipeline.sections import SECTIONS  # noqa: PLC0415
+
+    lines.append("Each section is scored on its own; the tuning set's scores are flattered (cutoffs picked on it).")
+    for key, label in SECTIONS:
+        part_a = {**a, "rows": [r for r in a["rows"] if sections[r["query_id"]] == key]}
+        part_b = {**b, "rows": [r for r in b["rows"] if sections[r["query_id"]] == key]}
+        if not part_a["rows"]:
+            continue
+        eff_a = a["summary"]["by_section"][key]["efficiency"]
+        eff_b = b["summary"]["by_section"][key]["efficiency"]
+        lines += ["", f"### {label} ({len(part_a['rows'])} questions)", "", *_block(part_a, part_b, type_of, eff_a, eff_b)]
+    return "\n".join(lines)
+
+
+def _reference_note(price_a: Mapping[str, Any] | None, price_b: Mapping[str, Any] | None) -> list[str]:
+    """Name the market reference price behind the reference cost rows.
+
+    A run saved before the reference price has none, and its cells show "–".
+    """
+    if price_a and price_b and price_a != price_b:
+        raise ValueError("the two runs used different reference prices, so their costs can't be compared")
+    price = price_a or price_b
+    if not price:
+        return []
+    return [
+        f"Reference price (not what we pay): {price['label']}, ${price['input_usd_per_million']} input"
+        f" / ${price['output_usd_per_million']} output per million tokens, checked {price['checked']}."
+    ]
+
+
+def _block(
+    a: Mapping[str, Any],
+    b: Mapping[str, Any],
+    type_of: Mapping[str, str],
+    eff_a: Mapping[str, Any],
+    eff_b: Mapping[str, Any],
+) -> list[str]:
+    """Return the tables for some rows: totals, by type, cost by type, changed rows.
+
+    ``eff_a`` and ``eff_b`` are the saved efficiency summaries of those rows (latency).
+    """
+    cut_a, cut_b = a["setup"]["threshold"], b["setup"]["threshold"]
+    label_a, label_b = a["setup"]["pipeline"], b["setup"]["pipeline"]
+    lines = [f"| | {label_a} | {label_b} |", "|---|---|---|"]
     ta, tb = tally(a["rows"], cut_a), tally(b["rows"], cut_b)
-    ea, eb = a["summary"]["efficiency"], b["summary"]["efficiency"]
     for key, name in (
         ("correct", "Answered correctly"),
         ("declined", "No-answer rows declined"),
@@ -210,12 +270,9 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
     ):
         lines.append(f"| {name} | {_cell(ta, key)} | {_cell(tb, key)} |")
     for key, name in (("latency_p50_seconds", "Latency p50"), ("latency_p95_seconds", "Latency p95")):
-        lines.append(f"| {name} | {ea[key]:.1f} s | {eb[key]:.1f} s |")
+        lines.append(f"| {name} | {eff_a[key]:.1f} s | {eff_b[key]:.1f} s |")
     for key, name in COST_ROWS:
         lines.append(f"| {name} | {_cell(ta, key)} | {_cell(tb, key)} |")
-    cost_a, cost_b = a["setup"].get("judge_cost_usd_estimate"), b["setup"].get("judge_cost_usd_estimate")
-    if cost_a is not None and cost_b is not None:
-        lines.append(f"| Grader cost | ${cost_a:.2f} | ${cost_b:.2f} |")
 
     lines += [
         "",
@@ -247,7 +304,7 @@ def compare(a: Mapping[str, Any], b: Mapping[str, Any], type_of: Mapping[str, st
         lines += [f"| Row | Type | {label_a} | {label_b} |", "|---|---|---|---|", *changed]
     else:
         lines.append("None.")
-    return "\n".join(lines)
+    return lines
 
 
 def main() -> None:

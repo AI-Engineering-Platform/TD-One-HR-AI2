@@ -334,3 +334,65 @@ def test_single_search_pipelines_have_no_call_budget_to_reach() -> None:
     _, summary = evaluate(rows, answer, chunks, register)
     assert summary["efficiency"]["call_budget_reached_count"] is None
     assert summary["efficiency"]["call_budget_reached_rate"] is None
+
+
+def test_each_section_is_summarized_on_its_own_in_report_order() -> None:
+    """A tuning-set hit doesn't raise the Main test's score; order follows SECTIONS."""
+    pytest.importorskip("aieng.advanced_rag.metering")
+    from project.pipeline.eval import summarize_by_section  # noqa: PLC0415
+
+    rows = [_row("tune", "public.md", "Employees"), _row("test", "public.md", "Employees")]
+    chunks = [{"chunk_id": "public.md::0000", "doc_id": "public.md", "start": 0, "end": 50, "text": "public"}]
+    retrieved = {"Question tune?": ["public.md::0000"], "Question test?": []}
+
+    def answer(question: str, _role: str) -> dict[str, Any]:
+        return {"retrieved_ids": retrieved[question], "status": "idk", "answer": "", "citations": [],
+                "llm_called": False, "trace": []}
+
+    records, _ = evaluate(rows, answer, chunks, {"public.md": {"audience": "Employees"}})
+    sections = summarize_by_section(records, {"tune": "tuning", "test": "main_test"}, 5, "end_to_end")
+
+    assert list(sections) == ["main_test", "tuning"]
+    assert sections["main_test"]["label"] == "Main test"
+    assert sections["main_test"]["question_count"] == 1
+    assert sections["main_test"]["retrieval"]["rate_at_k"] == 0.0
+    assert sections["tuning"]["retrieval"]["rate_at_k"] == 1.0
+
+
+def test_reference_price_prices_each_questions_tokens_and_a_refusal_at_zero() -> None:
+    """1,000 in and 100 out at $0.375 / $2.25 per million: $0.0006; no LLM call: $0."""
+    pytest.importorskip("aieng.advanced_rag.metering")
+    from project.pipeline.eval import _reference_cost_usd  # noqa: PLC0415
+
+    price = {"input_usd_per_million": 0.375, "output_usd_per_million": 2.25}
+    assert _reference_cost_usd({"system_input_tokens": 1000, "system_output_tokens": 100}, price) == pytest.approx(0.0006)
+    assert _reference_cost_usd({"system_input_tokens": None, "system_output_tokens": None}, price) is None
+    assert _reference_cost_usd({"system_input_tokens": 1000, "system_output_tokens": 100}, None) is None
+
+    rows, chunks, register = _one_answerable()
+
+    def refuse(_question: str, _role: str) -> dict[str, Any]:
+        return {"retrieved_ids": ["public.md::0000"], "status": "idk", "answer": "", "citations": [],
+                "llm_called": False, "trace": []}
+
+    records, summary = evaluate(rows, refuse, chunks, register, reference_price=price)
+    assert records[0]["reference_cost_usd"] == 0.0
+    assert summary["efficiency"]["total_reference_cost_usd"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        '{"a": 1}',
+        '```json\n{"a": 1}\n```',
+        'Claims: 3 of 3 supported.\n\n```json\n{\n  "a": 1\n}\n```',
+        'Draft:\n```json\n{"a": 0}\n```\nCorrected:\n```\n{"a": 1}\n```',
+    ],
+)
+def test_judge_json_reads_the_last_block_after_the_graders_reasoning(reply: str) -> None:
+    """A reply with reasoning before the JSON block is graded, not dropped."""
+    import json  # noqa: PLC0415
+
+    from project.pipeline.eval import _judge_json  # noqa: PLC0415
+
+    assert json.loads(_judge_json(reply)) == {"a": 1}
