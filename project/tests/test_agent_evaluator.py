@@ -219,6 +219,7 @@ def test_saved_arm_run_uses_standard_artifacts(indexed_corpus, monkeypatch, tmp_
     monkeypatch.setattr(agent_evaluator, "sha256_file", lambda path: "dataset-hash")
     monkeypatch.setattr(agent_evaluator, "sha256_directory", lambda path, files: "corpus-hash")
     monkeypatch.setattr(agent_module, "AGENT_REQUIRE_COMPLETE_ANSWER", require_complete_answer)
+    monkeypatch.setattr(agent_module, "AGENT_STRICT_ANSWER", not require_complete_answer)
 
     results = agent_evaluator.evaluate_all_arms(arms=["dense"], questions=rows, save_to_runs=True)
 
@@ -234,6 +235,9 @@ def test_saved_arm_run_uses_standard_artifacts(indexed_corpus, monkeypatch, tmp_
     assert json.loads((run_dir / "setup.json").read_text(encoding="utf-8"))[
         "agent_require_complete_answer"
     ] is require_complete_answer
+    for name in ("summary.json", "setup.json"):
+        saved = json.loads((run_dir / name).read_text(encoding="utf-8"))
+        assert saved["agent_strict_answer"] is (not require_complete_answer)
 
 
 def test_real_agent_uses_model_selected_queries_and_tracks_all_hits(indexed_corpus, monkeypatch):
