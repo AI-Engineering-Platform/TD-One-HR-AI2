@@ -51,19 +51,14 @@ def build_grounded_prompt(question: str, passages: Sequence[str]) -> str:
     )
 
 
-def parse_grounded_response(
-    raw_response: str,
-    retrieved_chunk_ids: Sequence[str],
-) -> GroundedLLMResult:
-    """Map valid source numbers to chunk IDs and reject malformed citations."""
+def find_json_object(raw_response: str) -> dict[str, Any] | None:
+    """Return the reply's JSON object, even inside prose or code fences, or None."""
     if not isinstance(raw_response, str):
-        return GroundedLLMResult("", (), (), True)
-
+        return None
     try:
         payload: Any = json.loads(raw_response)
     except json.JSONDecodeError:
         decoder = json.JSONDecoder()
-        payload = None
         for start, character in enumerate(raw_response):
             if character != "{":
                 continue
@@ -72,10 +67,18 @@ def parse_grounded_response(
             except json.JSONDecodeError:
                 continue
             if isinstance(candidate, dict):
-                payload = candidate
-                break
+                return candidate
+        return None
+    return payload if isinstance(payload, dict) else None
 
-    if not isinstance(payload, dict):
+
+def parse_grounded_response(
+    raw_response: str,
+    retrieved_chunk_ids: Sequence[str],
+) -> GroundedLLMResult:
+    """Map valid source numbers to chunk IDs and reject malformed citations."""
+    payload = find_json_object(raw_response)
+    if payload is None:
         return GroundedLLMResult("", (), (), True)
 
     answer = payload.get("answer")

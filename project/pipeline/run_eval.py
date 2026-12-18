@@ -146,8 +146,10 @@ def main() -> None:
         TOP_K,
         USE_REAL_LLM,
     )
+    from project.pipeline.agent.agent_tools import old_version_chunks  # noqa: PLC0415
     from project.pipeline.answer import answer  # noqa: PLC0415
     from project.pipeline.eval import (  # noqa: PLC0415
+        _case,
         evaluate,
         judge_with_llm,  # noqa: PLC0415
         load_dataset,
@@ -158,6 +160,7 @@ def main() -> None:
     )
     from project.pipeline.index import get_index, load_register  # noqa: PLC0415
     from project.pipeline.search import score_cutoff  # noqa: PLC0415
+    from project.pipeline.progress import Progress  # noqa: PLC0415
     from project.pipeline.sections import load_sections  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -182,18 +185,25 @@ def main() -> None:
     runner = functools.partial(answer, use_threshold=False) if args.no_threshold else answer
     index = get_index()
     register = load_register()
+    # Feature A: an arm with search_old_versions shows passages from a second index;
+    # the eval needs them to map each passage to its document and gold evidence.
+    old_chunks = old_version_chunks(AGENT_ARM) if pipeline == "agentic" else []
+    # One bar for both steps: answer every question, then grade the answerable ones.
+    graded = sum(_case(row, register)[3] == "ANSWER" for row in rows) if use_judge else 0
+    progress = Progress(len(rows) + graded)
 
     def run() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        progress.show("Answering", force=True)
         return evaluate(
             rows,
-            runner,
-            index.chunks,
+            progress.counting(runner, "Answering"),
+            [*index.chunks, *old_chunks],
             register,
             mode="end_to_end",
             k=TOP_K,
             pipeline=pipeline,
             max_tool_calls=max_tool_calls,
-            judge=judge_with_llm if use_judge else None,
+            judge=progress.counting(judge_with_llm, "Grading") if use_judge else None,
             llm_model=LLM_MODEL if USE_REAL_LLM else None,
             reference_price=REFERENCE_PRICE if USE_REAL_LLM else None,
         )
@@ -208,19 +218,21 @@ def main() -> None:
     else:
         records, summary = run()
         judge_usd = None
+    progress.finish()
 
     section_of = load_sections(dataset) if args.rows == "all" else None
     if section_of is not None:
         summary["by_section"] = summarize_by_section(records, section_of, TOP_K, "end_to_end")
 
     indexed_doc_ids = sorted({chunk["doc_id"] for chunk in index.chunks})
+    old_doc_ids = sorted({chunk["doc_id"] for chunk in old_chunks})
     setup = {
         "pipeline": pipeline,
         "mode": "end_to_end",
         "k": TOP_K,
         "dataset_sha256": sha256_file(GOLD_SET_PATH),
         "corpus_sha256": sha256_directory(
-            CORPUS_DIR, [*indexed_doc_ids, "policy_register.csv"]
+            CORPUS_DIR, [*indexed_doc_ids, *old_doc_ids, "policy_register.csv"]
         ),
         "permission_policy": "hr_gold_set/scoring.py",
         "max_tool_calls": max_tool_calls,
@@ -242,6 +254,8 @@ def main() -> None:
     }
     if pipeline == "agentic":
         setup["agent_arm"] = AGENT_ARM
+    if old_doc_ids:
+        setup["old_version_doc_ids"] = old_doc_ids  # the separate index search_old_versions reads
     if pipeline == "hybrid_rerank":
         setup["hybrid"] = {
             "rrf_k": config.RRF_K,

@@ -5,7 +5,8 @@ pipeline, so it works for any two runs on the same rows. A row counts as answere
 correctly when the grader gives answer_correctness 1.0 (0.5 is "partial", 0 "wrong");
 an answer with no grade (run with --no-judge, or the grader failed) is "not graded".
 A refusal counts as "by cutoff" when the top score is under the run's cutoff (no LLM
-call). Fact recall is the share of a question's required facts in the top 5.
+call). Fact recall is the share of a question's required facts in the passages shown:
+the top 5 for a one-search pipeline, every search's results for the agent.
 
 All-rows runs (``run_eval --rows all``) are reported section by section, Main test
 first, and never as one total: the tuning set's scores would flatter the headline.
@@ -67,26 +68,61 @@ def outcome(row: Mapping[str, str], cutoff: float | None) -> str:
     return "declined (cutoff)" if by_cutoff else "declined (LLM)"
 
 
-def hit(row: Mapping[str, str]) -> bool | None:
-    """Return whether gold evidence was in the top k (None if no gold to find).
+def _seen_score(row: Mapping[str, str], seen_key: str, at_k_key: str) -> float | None:
+    """Read a score over every passage the system was shown.
 
-    The eval's rate_at_k counts a hit when a retrieved chunk overlaps a gold quote's
-    offsets, so this is the gold evidence chunk, not just a chunk of the gold document.
+    Runs before the ``*_seen`` scores have only the @K ones, which cover the first
+    search. That is every passage for a one-search row, so it stands in; for an
+    older multi-search (agent) row it would hide the later searches, so it's None.
     """
     scores = json.loads(row["retrieval_scores"]) if row.get("retrieval_scores") else {}
-    rate = scores.get("rate_at_k")
+    if seen_key in scores:
+        return scores[seen_key]
+    searches = row.get("retrieval_calls")
+    if searches not in (None, "") and float(searches) > 1:
+        return None
+    return scores.get(at_k_key)
+
+
+def hit(row: Mapping[str, str]) -> bool | None:
+    """Return whether gold evidence was in the passages shown (None if no gold to find).
+
+    The eval counts a hit when a retrieved chunk overlaps a gold quote's offsets, so
+    this is the gold evidence chunk, not just a chunk of the gold document.
+    """
+    rate = _seen_score(row, "rate_seen", "rate_at_k")
     return None if rate is None else rate > 0
 
 
 def fact_recall(row: Mapping[str, str]) -> float | None:
-    """Return the share of required facts in the top k (None if the row has none)."""
-    scores = json.loads(row["retrieval_scores"]) if row.get("retrieval_scores") else {}
-    return scores.get("fact_recall_at_k")
+    """Return the share of required facts in the passages shown (None if none)."""
+    return _seen_score(row, "fact_recall_seen", "fact_recall_at_k")
 
 
 def leaks(row: Mapping[str, str]) -> int:
     """Count the context and answer leaks of one row."""
     return len(json.loads(row["context_leaks"] or "[]")) + len(json.loads(row["answer_leaks"] or "[]"))
+
+
+def support(rows: Sequence[Mapping[str, str]], key: str) -> tuple[int, int] | None:
+    """Sum the grader's (supported, total) counts for ``key`` over the graded rows.
+
+    ``grounded_claims``: answer claims backed by the passages shown.
+    ``citation_pairs``: claim-citation pairs where the cited passage backs the claim;
+    citations to passages that weren't shown count as unsupported, as in the eval
+    summary's ``citation_correctness``. None when no row was graded.
+    """
+    supported = total = graded = 0
+    for row in rows:
+        judge = json.loads(row.get("judge") or "null")
+        if not isinstance(judge, dict) or not isinstance(judge.get(key), dict):
+            continue
+        graded += 1
+        supported += int(judge[key]["supported"])
+        total += int(judge[key]["total"])
+        if key == "citation_pairs":
+            total += int(row.get("invalid_citations") or 0)
+    return (supported, total) if graded else None
 
 
 def _average(rows: Sequence[Mapping[str, str]], key: str) -> float | None:
@@ -116,6 +152,8 @@ def tally(rows: Sequence[Mapping[str, str]], cutoff: float) -> dict[str, Any]:
         "all_facts": sum(f == 1 for f in recalls),
         "fact_rows": len(recalls),
         "leaks": sum(leaks(r) for r in rows),
+        "grounded": support(rows, "grounded_claims"),
+        "cited": support(rows, "citation_pairs"),
         "llm_calls": _average(rows, "llm_calls"),
         "searches": _average(rows, "retrieval_calls"),
         "tokens": _average(rows, "system_tokens"),
@@ -138,6 +176,11 @@ def _cell(t: Mapping[str, Any], key: str) -> str:
         return f"{t['hits']}/{t['hit_rows']}" if t["hit_rows"] else "–"
     if key in ("fact_recall", "all_facts"):
         return _fact_cell(t, key)
+    if key in ("grounded", "cited"):
+        if not t[key] or not t[key][1]:
+            return "–"
+        supported, total = t[key]
+        return f"{supported / total:.0%} ({supported}/{total})"
     if key in COST_FORMATS:
         return "–" if t[key] is None else COST_FORMATS[key].format(t[key])
     return str(t[key])
@@ -263,10 +306,12 @@ def _block(
     for key, name in (
         ("correct", "Answered correctly"),
         ("declined", "No-answer rows declined"),
-        ("hits", "Gold evidence in top 5"),
-        ("fact_recall", "Fact recall in top 5 (mean)"),
-        ("all_facts", "All required facts in top 5"),
+        ("hits", "Gold evidence in the passages shown"),
+        ("fact_recall", "Fact recall in the passages shown (mean)"),
+        ("all_facts", "All required facts in the passages shown"),
         ("leaks", "Leaks (context + answer)"),
+        ("grounded", "Answer claims backed by the passages shown"),
+        ("cited", "Cited claims backed by their source"),
     ):
         lines.append(f"| {name} | {_cell(ta, key)} | {_cell(tb, key)} |")
     for key, name in (("latency_p50_seconds", "Latency p50"), ("latency_p95_seconds", "Latency p95")):
@@ -276,7 +321,7 @@ def _block(
 
     lines += [
         "",
-        "By question type (answered correctly / declined / fact recall in top 5):",
+        "By question type (answered correctly / declined / fact recall in the passages shown):",
         "",
         f"| Type | Rows | Correct, {label_a} | Correct, {label_b} | Declined, {label_a} | Declined, {label_b} "
         f"| Fact recall, {label_a} | Fact recall, {label_b} |",

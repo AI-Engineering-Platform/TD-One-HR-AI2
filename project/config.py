@@ -166,8 +166,24 @@ SPEND_LIMIT_USD = 2.0
 IDK_ANSWER = "I couldn't find an answer in the documents available to your role."
 
 # --- Agent retrieval ---------------------------------------------------------------
-AGENT_ARM = "dense"  # dense, grep, grep-open, or dense-grep-open
-AGENT_MAX_SEARCHES = 3  # Current agent arms count all tool calls, including open.
-AGENT_MAX_MODEL_CALLS = 4
+AGENT_ARM = "dense"  # dense, grep, grep-open, dense-grep-open, dense-around, dense-around-old,
+# dense-around-old-drafts, or dense-around-drafts
+# dense-around-old (feature A) adds search_old_versions: a separate index of the 8
+# superseded and 2 draft documents, each result labelled from the register.
+# dense-around-old-drafts (feature A, step 2) also attaches matching drafts to every
+# dense search, so the agent needn't think to look for a proposal.
+# dense-around-drafts (feature A, step 3) is dense-around plus those drafts only: no
+# old-versions tool, no added instruction line.
+AGENT_MAX_SEARCHES = 3  # Current agent arms count all tool calls, including open and read_around.
+AGENT_MAX_MODEL_CALLS = 4  # plus at most 1 call restating a prose final reply as JSON
 AGENT_TIMEOUT_SECONDS = 120
+# dense-around-old-drafts and dense-around-drafts: at most this many draft passages are
+# attached to one dense search, each clearing THRESHOLD on its own. Drafts are HR leadership documents, so
+# other roles never get any.
+AGENT_DRAFT_HITS = 2
+# Feature B, step 1: tell the agent to answer only when a passage states the detail
+# asked for (no related substitute) and to cite every passage it uses.
+# Tried and not kept (free run 2026-12-14_002143_agentic_b9e0e09b): 5 more answerable
+# questions refused as "not stated", and hr-068 still answered. Leave False.
+AGENT_STRICT_ANSWER = False
 AGENT_ARMS_TO_EVALUATE = None  # None evaluates all configured arms

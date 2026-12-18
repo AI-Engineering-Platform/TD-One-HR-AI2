@@ -8,6 +8,11 @@ Available arms:
 - 'grep': Grep search
 - 'grep-open': Grep search and open
 - 'dense-grep-open': Dense search, grep within dense results, and open
+- 'dense-around': Dense search, and read the passages around a found source
+- 'dense-around-old': dense-around, plus search_old_versions over old and draft policies
+- 'dense-around-old-drafts': dense-around-old, and each dense search also brings matching drafts
+- 'dense-around-drafts': dense-around, and each dense search also brings matching drafts
+  (no other tool, no added instruction)
 """
 
 from __future__ import annotations
@@ -58,6 +63,30 @@ AGENT_ARMS = {
         tool_type="hybrid",
         use_refinement=True,
         fallback_tool="grep",
+    ),
+    "dense-around": AgentArm(
+        name="dense-around",
+        description="Dense search, and read the passages around a found source",
+        tool_type="dense",
+        use_refinement=False,
+    ),
+    "dense-around-old": AgentArm(
+        name="dense-around-old",
+        description="Dense search, read around a found source, and search old and draft policies",
+        tool_type="dense",
+        use_refinement=False,
+    ),
+    "dense-around-drafts": AgentArm(
+        name="dense-around-drafts",
+        description="Dense search and read around; each dense search also brings matching drafts",
+        tool_type="dense",
+        use_refinement=False,
+    ),
+    "dense-around-old-drafts": AgentArm(
+        name="dense-around-old-drafts",
+        description="dense-around-old, and each dense search also brings matching drafts",
+        tool_type="dense",
+        use_refinement=False,
     ),
 }
 

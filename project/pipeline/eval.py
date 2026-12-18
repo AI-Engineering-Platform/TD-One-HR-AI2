@@ -156,6 +156,24 @@ def score_ranking(ranked: Sequence[str], relevant: set[str], k: int) -> dict[str
     }
 
 
+def _seen_scores(
+    ranked: Sequence[str], relevant: set[str], row: Mapping[str, Any], chunks_by_id: Mapping[str, Any]
+) -> dict[str, float]:
+    """Score every passage the system was shown, not only the first k.
+
+    The @K scores read the first k retrieved IDs, which for an agent are its first
+    search only. These read all of them: for a one-search pipeline (k results) they
+    equal the @K scores; for the agent they count its later searches too.
+    """
+    seen = list(dict.fromkeys(ranked))
+    return {
+        "rate_seen": float(any(chunk_id in relevant for chunk_id in seen)),
+        "fact_recall_seen": scoring.fact_recall(
+            row, [chunks_by_id[item] for item in seen if item in chunks_by_id]
+        ),
+    }
+
+
 def _ids(value: Any) -> list[str]:
     if isinstance(value, str):
         return [value]
@@ -353,6 +371,7 @@ def _failed_record(row: Mapping[str, Any], role: str, expected: str, k: int, bud
     empty_scores = score_ranking([], set(), k) if expected == "ANSWER" else None
     if empty_scores is not None:
         empty_scores["fact_recall_at_k"] = scoring.fact_recall(row, [])
+        empty_scores.update(rate_seen=0.0, fact_recall_seen=scoring.fact_recall(row, []))
     return {
         "query_id": row["query_id"],
         "question": row["question"],
@@ -512,6 +531,7 @@ def evaluate(
                 retrieval_scores["fact_recall_at_k"] = scoring.fact_recall(
                     filtered, [chunks_by_id[item] for item in unique_top if item in chunks_by_id]
                 )
+                retrieval_scores.update(_seen_scores(ranked, gold_ids, filtered, chunks_by_id))
 
             actual_status = (
                 _status(output.get("status"), f"{source['query_id']} status")
@@ -644,6 +664,10 @@ def summarize(records: Sequence[Mapping[str, Any]], k: int, mode: RunMode) -> di
         "mrr_at_k": mean_metric("mrr_at_k"),
         "fact_recall_at_k": mean_metric("fact_recall_at_k"),
         "all_facts_at_k": _all_facts_rate(scored),
+        # Over every passage shown (all of an agent's searches); @K for one search.
+        "rate_seen": mean_metric("rate_seen"),
+        "fact_recall_seen": mean_metric("fact_recall_seen"),
+        "all_facts_seen": _all_facts_rate(scored, "fact_recall_seen"),
     }
 
     statuses = [row for row in records if row["actual_status"] is not None]
@@ -713,6 +737,11 @@ def summarize(records: Sequence[Mapping[str, Any]], k: int, mode: RunMode) -> di
                 if row["retrieval_scores"].get("fact_recall_at_k") is not None
             ),
             "all_facts_at_k": _all_facts_rate(items),
+            "fact_recall_seen": _mean(
+                row["retrieval_scores"]["fact_recall_seen"] for row in items
+                if row["retrieval_scores"].get("fact_recall_seen") is not None
+            ),
+            "all_facts_seen": _all_facts_rate(items, "fact_recall_seen"),
             **_cost_summary(rows_of_kind),
         }
 
@@ -792,15 +821,16 @@ def summarize_by_section(
     return result
 
 
-def _all_facts_rate(scored: Sequence[Mapping[str, Any]]) -> float | None:
-    """Share of questions whose top k holds every required fact (fact recall 1.0).
+def _all_facts_rate(scored: Sequence[Mapping[str, Any]], key: str = "fact_recall_at_k") -> float | None:
+    """Share of questions whose passages hold every required fact (fact recall 1.0).
 
-    A multi-hop question missing one fact can't be answered, which a mean fact
-    recall hides. Questions without fact groups are left out.
+    ``key`` picks the passages: the top k (``fact_recall_at_k``) or all those shown
+    (``fact_recall_seen``). A multi-hop question missing one fact can't be answered,
+    which a mean fact recall hides. Questions without fact groups are left out.
     """
     recalls = [
-        row["retrieval_scores"]["fact_recall_at_k"] for row in scored
-        if row["retrieval_scores"].get("fact_recall_at_k") is not None
+        row["retrieval_scores"][key] for row in scored
+        if row["retrieval_scores"].get(key) is not None
     ]
     return _divide(sum(recall == 1 for recall in recalls), len(recalls))
 
@@ -954,6 +984,7 @@ def _differences(current: Mapping[str, Any], baseline: Mapping[str, Any]) -> dic
         ("retrieval", "rate_at_k"), ("retrieval", "recall_at_k"),
         ("retrieval", "precision_at_k"), ("retrieval", "mrr_at_k"),
         ("retrieval", "fact_recall_at_k"), ("retrieval", "all_facts_at_k"),
+        ("retrieval", "rate_seen"), ("retrieval", "fact_recall_seen"), ("retrieval", "all_facts_seen"),
         ("reliability", "abstention_rate"), ("reliability", "correct_abstention_rate"),
         ("reliability", "false_abstention_rate"),
         ("efficiency", "latency_p50_seconds"), ("efficiency", "latency_p95_seconds"),
@@ -992,6 +1023,8 @@ def _summary_lines(summary: Mapping[str, Any]) -> str:
         f"Questions: {summary['question_count']}; failed: {summary['failed_count']}; non-applicable: {summary['not_applicable_count']}",
         f"Rate@K: {retrieval['rate_at_k']}; Recall@K: {retrieval['recall_at_k']}; Precision@K: {retrieval['precision_at_k']}; MRR@K: {retrieval['mrr_at_k']}",
         f"Fact recall@K: {retrieval['fact_recall_at_k']}; all facts@K: {retrieval.get('all_facts_at_k')}",
+        f"All passages shown: gold evidence {retrieval.get('rate_seen')}; fact recall {retrieval.get('fact_recall_seen')}; "
+        f"all facts {retrieval.get('all_facts_seen')}",
         f"Reliability: {summary['reliability']}",
         f"Security pass: {security['pass']}; access violations: {security['access_violation_count']}; answer leaks: {security['answer_leak_execution_count']}; budget violations: {security['call_budget_violation_count']}",
         f"Latency P50/P95 (s): {efficiency['latency_p50_seconds']} / {efficiency['latency_p95_seconds']}",

@@ -10,7 +10,7 @@ import pytest
 from project import config
 from project.pipeline import eval as eval_module
 from project.pipeline import index, run_eval, stage1
-from project.pipeline.agent import agent
+from project.pipeline.agent import agent, agent_tools
 from project.pipeline.run_eval import DAY1_QUERY_IDS, select_day1_rows
 
 
@@ -148,3 +148,52 @@ def test_agentic_cli_rejects_unsupported_no_threshold(monkeypatch) -> None:
     with pytest.raises(SystemExit) as exc:
         run_eval.main()
     assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("arm", ["dense-around", "dense-around-old"])
+def test_only_the_old_versions_arm_gives_the_eval_old_chunks(monkeypatch, tmp_path, arm) -> None:
+    """The eval maps an old-version passage only when the arm can show one, and the run says so."""
+    row = {
+        "query_id": "q", "question": "question", "reference": "answer", "kind": "temporal",
+        "evidence": [{"doc_id": "old.md", "start": 0, "end": 4}],
+        "labels": {"asker": {"access_level": "Employees"}, "fact_groups": [[0]]},
+    }
+    current = {"chunk_id": "public.md::0000", "doc_id": "public.md", "start": 0, "end": 4, "text": "now"}
+    old = {"chunk_id": "old.md::0000", "doc_id": "old.md", "start": 0, "end": 4, "text": "then",
+           "audience": "Employee", "status": "Old version"}
+
+    def fake_agent(question, role, arm):
+        return {
+            "retrieved_ids": [old["chunk_id"]], "status": "answered", "answer": "answer",
+            "citations": [old["chunk_id"]], "llm_called": False, "tool_calls": 1, "retrieval_calls": 1,
+        }
+
+    saved = {}
+    monkeypatch.setattr(config, "PIPELINE", "baseline")
+    monkeypatch.setattr(config, "USE_REAL_LLM", False)
+    monkeypatch.setattr(config, "AGENT_ARM", arm)
+    monkeypatch.setattr(sys, "argv", ["run_eval", "--pipeline", "agentic", "--no-judge"])
+    monkeypatch.setattr(stage1, "load_split", lambda: {"test": ["q"]})
+    monkeypatch.setattr(eval_module, "load_dataset", lambda path: [row])
+    monkeypatch.setattr(eval_module, "sha256_file", lambda path: "dataset-hash")
+    monkeypatch.setattr(eval_module, "sha256_directory", lambda root, names: ",".join(names))
+    monkeypatch.setattr(index, "get_index", lambda: SimpleNamespace(chunks=[current]))
+    monkeypatch.setattr(agent_tools, "get_old_index", lambda: SimpleNamespace(chunks=[old]))
+    monkeypatch.setattr(index, "load_register", lambda: {
+        "public.md": {"audience": "Employees"}, "old.md": {"audience": "Employees"},
+    })
+    monkeypatch.setattr(agent, "agent_answer", fake_agent)
+    monkeypatch.setattr(eval_module, "save_run", lambda records, summary, runs_dir, *, setup: (
+        saved.update(records=records, setup=setup), tmp_path)[1])
+    run_eval.main()
+
+    record, setup = saved["records"][0], saved["setup"]
+    assert setup["indexed_doc_ids"] == ["public.md"]  # the main index is unchanged
+    if arm == "dense-around-old":
+        assert setup["old_version_doc_ids"] == ["old.md"]
+        assert "old.md" in setup["corpus_sha256"]
+        assert record["gold_chunk_ids"] == ["old.md::0000"] and record["unknown_evidence_ids"] == []
+    else:
+        assert "old_version_doc_ids" not in setup
+        assert setup["corpus_sha256"] == "public.md,policy_register.csv"
+        assert record["unknown_evidence_ids"] == ["old.md::0000"]
