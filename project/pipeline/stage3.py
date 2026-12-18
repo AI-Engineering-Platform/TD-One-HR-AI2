@@ -62,6 +62,11 @@ def load_stage3_ids(path: Path = ROWS_PATH) -> list[str]:
     return json.loads(path.read_text(encoding="utf-8"))["rows"]
 
 
+def load_stage2_ids(path: Path = ROWS_PATH) -> list[str]:
+    """Read the query IDs moved to Stage 2 (they need a superseded or draft doc)."""
+    return [row["query_id"] for row in json.loads(path.read_text(encoding="utf-8"))["moved_to_stage2"]["rows"]]
+
+
 def main() -> None:
     """Select the Stage 3 rows and save the list (never overwritten)."""
     from project.config import GOLD_SET_PATH  # noqa: PLC0415

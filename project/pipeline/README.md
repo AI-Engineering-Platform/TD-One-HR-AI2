@@ -8,7 +8,9 @@ The pipeline behind `answer(question, role)`. Owned by Person A. The files are c
 | `search.py` | `retrieve(question, role, k)`: the audience filter **before** ranking, then dense search (`PIPELINE = "baseline"`) or hybrid search + reranker (`"hybrid_rerank"`). `score_cutoff()` gives the matching "I don't know" cutoff |
 | `answer.py` | `answer(question, role)`: dispatches baseline, hybrid or agentic answering |
 | `threshold.py` | Picks the "I don't know" cutoff on the Stage 1 tuning half: `THRESHOLD`, or `RERANK_THRESHOLD` with `--pipeline hybrid_rerank` |
-| `compare_runs.py` | Compares two saved runs (overall, by question type, rows whose outcome changed); reads run folders only |
+| `compare_runs.py` | Compares two saved runs (overall, by question type, rows whose outcome changed), including the grader's two support scores: answer claims backed by the passages shown, and cited claims backed by their source; reads run folders only |
+| `progress.py` | The 0-100% bar `run_eval` prints to stderr while it answers and grades (one line per 10% when the output goes to a file) |
+| `sections.py` | Splits the 79 tested gold rows (all but the 4 French ones) into the sections an all-rows run (`run_eval --rows all`) reports separately: Main test, Multi-document, Tuning set, Old and draft policies |
 | `llm.py` | Sends grounded prompts to the real LLM, parses JSON, validates citations, and maps source numbers back to chunk IDs |
 | `eval.py` | Runs retrieval-only or end-to-end evaluation, scores metrics, checks access, and saves run reports |
 
@@ -136,6 +138,7 @@ Retrieval metrics are averaged over expected-answer cases. Precision always divi
 | Precision@K | Unique relevant results in the top K / K; unfilled slots are non-relevant. | Shows how much of the returned context is useful. |
 | MRR@K | Reciprocal rank of the first relevant chunk; zero when none is found. | Rewards systems that surface useful evidence early. |
 | Fact Recall@K | Required facts covered by retrieved evidence / required facts, using the gold-set scorer. | Checks coverage when multiple passages express the same fact. |
+| Rate, Fact Recall and All Facts over the passages shown (`rate_seen`, `fact_recall_seen`, `all_facts_seen`) | The same scores over every retrieved ID, not only the first K. | The @K scores read the first K IDs, which for the agent are its first search only. For a one-search pipeline the two agree. `compare_runs` reports these. |
 | Abstention Rate | `ABSTAIN` responses / all evaluated questions. | Tracks how often the system declines to answer. |
 | Correct / False Abstention Rate | Abstentions on expected-`ABSTAIN` cases / expected-`ABSTAIN`; abstentions on expected-`ANSWER` cases / expected-`ANSWER`. | Distinguishes safe refusals from missed answers and unnecessary refusals. |
 | Access Violation Count | Executions exposing unauthorized or unmapped evidence in results, context, traces, or citations. | Verifies permissions independently of the pipeline's own checks. |

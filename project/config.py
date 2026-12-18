@@ -136,6 +136,19 @@ USE_REAL_LLM = False
 LLM_MODEL = "claude-opus-5-5"  # through the Vector proxy (URL and key in .env)
 LLM_MAX_TOKENS = 512  # enough for a short answer plus the JSON around it
 LLM_TIMEOUT_SECONDS = 60  # a slower reply counts as a failure: answer() says "I don't know"
+# The package's price table prices LLM_MODEL at $0, which is what we pay through the
+# Vector proxy, so runs report that actual cost. To show what the agent's extra calls
+# would cost a team paying for the model, runs also price the same tokens at this
+# market reference price: the model maker's list price for the same model, the
+# highest published price, so it doesn't understate the cost. Labelled as a
+# reference wherever it is shown; never added to the actual cost.
+REFERENCE_PRICE = {
+    "label": "Alibaba Cloud Model Studio list price, qwen3.6-35b-a3b, international (Singapore)",
+    "input_usd_per_million": 0.375,
+    "output_usd_per_million": 2.25,
+    "source": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+    "checked": "2026-12-08",
+}
 
 # --- Grader ------------------------------------------------------------------------
 # The eval's answer grader (judge_with_llm) uses a different, stronger model than the
@@ -153,9 +166,27 @@ SPEND_LIMIT_USD = 8.0
 IDK_ANSWER = "I couldn't find an answer in the documents available to your role."
 
 # --- Agent retrieval ---------------------------------------------------------------
-AGENT_ARM = "hybrid-rerank"  # dense, grep, grep-open, dense-grep-open, or hybrid-rerank
-AGENT_MAX_SEARCHES = 3  # Current agent arms count all tool calls, including open.
-AGENT_MAX_MODEL_CALLS = 4
+AGENT_ARM = "hybrid-rerank"  # dense, grep, grep-open, dense-grep-open, dense-around, dense-around-old,
+# dense-around-old-drafts, dense-around-drafts, or hybrid-rerank
+# dense-around-old (feature A) adds search_old_versions: a separate index of the 8
+# superseded and 2 draft documents, each result labelled from the register.
+# dense-around-old-drafts (feature A, step 2) also attaches matching drafts to every
+# dense search, so the agent needn't think to look for a proposal.
+# dense-around-drafts (feature A, step 3) is dense-around plus those drafts only: no
+# old-versions tool, no added instruction line.
+# hybrid-rerank: dense + BM25 search fused by RRF, then cross-encoder reranked (the
+# hybrid_rerank pipeline's retrieval as an agent tool), cut at RERANK_THRESHOLD.
+AGENT_MAX_SEARCHES = 3  # Current agent arms count all tool calls, including open and read_around.
+AGENT_MAX_MODEL_CALLS = 4  # plus at most 1 call restating a prose final reply as JSON
 AGENT_TIMEOUT_SECONDS = 120
+# dense-around-old-drafts and dense-around-drafts: at most this many draft passages are
+# attached to one dense search, each clearing THRESHOLD on its own. Drafts are HR leadership documents, so
+# other roles never get any.
+AGENT_DRAFT_HITS = 2
+# Feature B, step 1: tell the agent to answer only when a passage states the detail
+# asked for (no related substitute) and to cite every passage it uses.
+# Tried and not kept (free run 2026-12-14_002143_agentic_b9e0e09b): 5 more answerable
+# questions refused as "not stated", and hr-068 still answered. Leave False.
+AGENT_STRICT_ANSWER = False
 AGENT_REQUIRE_COMPLETE_ANSWER = False  # Ask the agent to abstain if any requested part lacks evidence.
 AGENT_ARMS_TO_EVALUATE = None  # None evaluates all configured arms

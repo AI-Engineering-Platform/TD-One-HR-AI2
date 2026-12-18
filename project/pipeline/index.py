@@ -2,6 +2,10 @@
 
 Every setting comes from project/config.py. Call ``get_index()``: it builds the index
 once per process and returns the same one after that.
+
+``get_old_index()`` builds a second, separate index of the old (superseded) and draft
+documents, which only the agent's ``search_old_versions`` tool reads (feature A).
+The main index never contains them.
 """
 
 from __future__ import annotations
@@ -44,12 +48,33 @@ def load_register() -> dict[str, dict[str, str]]:
         return {row["doc_id"]: row for row in csv.DictReader(handle)}
 
 
-def load_documents(register: dict[str, dict[str, str]]) -> list[Any]:
-    """Load the DOC_IDS documents, or the Stage 1 corpus when DOC_IDS is None."""
-    if DOC_IDS is not None:
-        wanted = set(DOC_IDS)
-    else:
-        wanted = {doc_id for doc_id in register if in_stage1_corpus(doc_id, register)}
+# The register statuses of the documents in the old-versions index.
+OLD_STATUSES = ("Superseded", "Draft")
+
+
+def in_old_corpus(doc_id: str, register: dict[str, dict[str, str]]) -> bool:
+    """Return whether the old-versions index holds ``doc_id``: English, superseded or draft."""
+    entry = register.get(doc_id)
+    return entry is not None and entry["status"] in OLD_STATUSES and entry["language"] == "English"
+
+
+def status_label(entry: dict[str, str]) -> str:
+    """Describe an old or draft document for the agent, from its register row."""
+    if entry["status"] == "Draft":
+        return f"Draft version {entry['version']}: a proposal, not approved and not in force."
+    replaced_by = entry["superseded_by"] or "a newer version"
+    return (
+        f"Old version {entry['version']} (effective {entry['effective_date']}), no longer in force; "
+        f"replaced by {replaced_by}."
+    )
+
+
+def load_documents(register: dict[str, dict[str, str]], wanted: set[str] | None = None) -> list[Any]:
+    """Load ``wanted``; by default the DOC_IDS documents, or the Stage 1 corpus when DOC_IDS is None."""
+    if wanted is None:
+        wanted = set(DOC_IDS) if DOC_IDS is not None else {
+            doc_id for doc_id in register if in_stage1_corpus(doc_id, register)
+        }
     documents = [d for d in load_folder(CORPUS_DIR) if d.doc_id in wanted]
     missing = wanted - {d.doc_id for d in documents}
     if missing:
@@ -110,6 +135,31 @@ def get_index() -> Index:
     check_gold_offsets(documents, load_gold_rows())
     chunks = build_chunks(documents, register)
     embedder = SentenceTransformerEmbedder(EMBED_MODEL)
+    vectors = np.array(embedder.encode([c["text"] for c in chunks]))
+    return Index(chunks, vectors, embedder)
+
+
+@lru_cache(maxsize=1)
+def get_old_index() -> Index:
+    """Build the old-versions index once: the superseded and draft documents.
+
+    Same chunking and embedding model as ``get_index()``, so scores are on the same
+    scale and THRESHOLD applies. Each chunk also carries ``status``, the label the
+    agent is shown with it (see ``status_label``).
+    """
+    register = load_register()
+    wanted = {doc_id for doc_id in register if in_old_corpus(doc_id, register)}
+    documents = load_documents(register, wanted)
+    check_gold_offsets(documents, load_gold_rows())
+    chunks = [
+        {
+            **chunk,
+            "status": status_label(register[chunk["doc_id"]]),
+            "register_status": register[chunk["doc_id"]]["status"],
+        }
+        for chunk in build_chunks(documents, register)
+    ]
+    embedder = get_index().embedder
     vectors = np.array(embedder.encode([c["text"] for c in chunks]))
     return Index(chunks, vectors, embedder)
 
