@@ -133,7 +133,7 @@ RERANK_MARGIN = 0.01
 # True: the real model through call_real_llm(). The key lives in .env, never here.
 # Saved Stage 1 runs used the real model. Set True to make live model calls.
 USE_REAL_LLM = False
-LLM_MODEL = "Qwen3_6-35B-A3B"  # through the Vector proxy (URL and key in .env)
+LLM_MODEL = "claude-opus-5-5"  # through the Vector proxy (URL and key in .env)
 LLM_MAX_TOKENS = 512  # enough for a short answer plus the JSON around it
 LLM_TIMEOUT_SECONDS = 60  # a slower reply counts as a failure: answer() says "I don't know"
 # The package's price table prices LLM_MODEL at $0, which is what we pay through the
@@ -158,7 +158,7 @@ JUDGE_MODEL = "claude-sonnet-5-5"
 JUDGE_MAX_TOKENS = 1024  # the grader's JSON is longer than an answer's
 # A run stops once its estimated spend passes this many dollars (a guard against a
 # runaway loop, not a budget). ADVANCED_RAG_SPEND_LIMIT_USD in .env overrides it.
-SPEND_LIMIT_USD = 2.0
+SPEND_LIMIT_USD = 8.0
 
 # --- Answers -----------------------------------------------------------------------
 # Shown whenever answer() can't answer.
@@ -166,14 +166,16 @@ SPEND_LIMIT_USD = 2.0
 IDK_ANSWER = "I couldn't find an answer in the documents available to your role."
 
 # --- Agent retrieval ---------------------------------------------------------------
-AGENT_ARM = "dense"  # dense, grep, grep-open, dense-grep-open, dense-around, dense-around-old,
-# dense-around-old-drafts, or dense-around-drafts
+AGENT_ARM = "hybrid-rerank"  # dense, grep, grep-open, dense-grep-open, dense-around, dense-around-old,
+# dense-around-old-drafts, dense-around-drafts, or hybrid-rerank
 # dense-around-old (feature A) adds search_old_versions: a separate index of the 8
 # superseded and 2 draft documents, each result labelled from the register.
 # dense-around-old-drafts (feature A, step 2) also attaches matching drafts to every
 # dense search, so the agent needn't think to look for a proposal.
 # dense-around-drafts (feature A, step 3) is dense-around plus those drafts only: no
 # old-versions tool, no added instruction line.
+# hybrid-rerank: dense + BM25 search fused by RRF, then cross-encoder reranked (the
+# hybrid_rerank pipeline's retrieval as an agent tool), cut at RERANK_THRESHOLD.
 AGENT_MAX_SEARCHES = 3  # Current agent arms count all tool calls, including open and read_around.
 AGENT_MAX_MODEL_CALLS = 4  # plus at most 1 call restating a prose final reply as JSON
 AGENT_TIMEOUT_SECONDS = 120
@@ -186,4 +188,5 @@ AGENT_DRAFT_HITS = 2
 # Tried and not kept (free run 2026-12-14_002143_agentic_b9e0e09b): 5 more answerable
 # questions refused as "not stated", and hr-068 still answered. Leave False.
 AGENT_STRICT_ANSWER = False
+AGENT_REQUIRE_COMPLETE_ANSWER = False  # Ask the agent to abstain if any requested part lacks evidence.
 AGENT_ARMS_TO_EVALUATE = None  # None evaluates all configured arms

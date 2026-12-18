@@ -16,6 +16,7 @@ from project.config import (
     TOP_K,
     USE_REAL_LLM,
 )
+from project.pipeline.agent import agent as agent_module
 from project.pipeline.agent.agent import agent_answer
 from project.pipeline.agent.agent_arms import AGENT_ARMS
 from project.pipeline.agent.agent_tools import old_version_chunks
@@ -94,9 +95,11 @@ def evaluate_all_arms(
         }
 
     summaries = {}
+    require_complete_answer = agent_module.AGENT_REQUIRE_COMPLETE_ANSWER
     for arm in selected:
         old_chunks = old_version_chunks(arm)
         records, summary = _run_arm(arm, rows, [*chunks, *old_chunks], register)
+        summary["agent_require_complete_answer"] = require_complete_answer
         summaries[arm] = summary
         if summary["failed_count"]:
             print(f"Warning: {arm} failed for {summary['failed_count']} questions.")
@@ -105,6 +108,7 @@ def evaluate_all_arms(
                 **setup,
                 "pipeline": f"agent-{arm}",
                 "max_tool_calls": AGENT_ARMS[arm].max_tool_calls,
+                "agent_require_complete_answer": require_complete_answer,
             }
             if old_chunks:
                 old_doc_ids = sorted({chunk["doc_id"] for chunk in old_chunks})

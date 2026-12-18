@@ -35,3 +35,12 @@ The run stops if a row is in two sections, or if a row that isn't French is in n
 ## Cost per question
 
 Each run reports two costs for the answering model. The **actual** cost is $0: the package's price table prices `LLM_MODEL` at $0, as we use it free through the Vector proxy. The **reference** cost prices the same tokens at `REFERENCE_PRICE` in `project/config.py`, a market price for the same model from a public host, so the agent's extra calls can be shown in dollars. It is labelled as a reference wherever it appears and never added to the actual cost. Questions refused at the cutoff make no LLM call and cost $0 at either price. The grader's cost is reported apart (`judge_cost_usd_estimate` in `setup.json`).
+
+## Judge metrics
+
+`llm_judged.answer_correctness_rate` and `evidence_sufficiency_rate` use only
+successfully judged answerable cases; a score of 1 counts as fully correct or
+sufficient. Check `assessed_answerable_cases`, `unassessed_answerable_cases`, and
+`failed_cases` before comparing runs: a partial result may not represent the
+unassessed questions. When no case is judged, the rates remain `null`. Previously
+saved runs are not changed.

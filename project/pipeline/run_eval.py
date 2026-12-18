@@ -177,6 +177,11 @@ def main() -> None:
     if pipeline == "agentic" and args.no_threshold:
         parser.error("--no-threshold is not supported by the agentic pipeline")
 
+    if pipeline == "agentic":
+        from project.pipeline.agent import agent as agent_module  # noqa: PLC0415
+
+        require_complete_answer = agent_module.AGENT_REQUIRE_COMPLETE_ANSWER
+
     # The agent's search cap is its tool-call budget; every other pipeline makes one
     # search and no tool calls.
     max_tool_calls = AGENT_MAX_SEARCHES if pipeline == "agentic" else 0
@@ -224,6 +229,9 @@ def main() -> None:
     if section_of is not None:
         summary["by_section"] = summarize_by_section(records, section_of, TOP_K, "end_to_end")
 
+    if pipeline == "agentic":
+        summary["agent_require_complete_answer"] = require_complete_answer
+
     indexed_doc_ids = sorted({chunk["doc_id"] for chunk in index.chunks})
     old_doc_ids = sorted({chunk["doc_id"] for chunk in old_chunks})
     setup = {
@@ -254,6 +262,7 @@ def main() -> None:
     }
     if pipeline == "agentic":
         setup["agent_arm"] = AGENT_ARM
+        setup["agent_require_complete_answer"] = require_complete_answer
     if old_doc_ids:
         setup["old_version_doc_ids"] = old_doc_ids  # the separate index search_old_versions reads
     if pipeline == "hybrid_rerank":

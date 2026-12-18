@@ -13,6 +13,7 @@ Available arms:
 - 'dense-around-old-drafts': dense-around-old, and each dense search also brings matching drafts
 - 'dense-around-drafts': dense-around, and each dense search also brings matching drafts
   (no other tool, no added instruction)
+- 'hybrid-rerank': Dense + BM25 search, fused by RRF and cross-encoder reranked
 """
 
 from __future__ import annotations
@@ -22,8 +23,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from project.config import AGENT_MAX_SEARCHES, THRESHOLD, TOP_K
-from project.pipeline.agent.agent_tools import DenseSearchTool, GrepSearchTool, SearchResult
+from project.config import AGENT_MAX_SEARCHES, RERANK_THRESHOLD, THRESHOLD, TOP_K
+from project.pipeline.agent.agent_tools import (
+    DenseSearchTool,
+    GrepSearchTool,
+    HybridRerankSearchTool,
+    SearchResult,
+)
 
 
 @dataclass
@@ -32,7 +38,7 @@ class AgentArm:
 
     name: str
     description: str
-    tool_type: Literal["dense", "grep", "hybrid"]
+    tool_type: Literal["dense", "grep", "hybrid", "hybrid_rerank"]
     max_tool_calls: int = AGENT_MAX_SEARCHES
     use_refinement: bool = False
     fallback_tool: Literal["dense", "grep", None] = None
@@ -88,6 +94,11 @@ AGENT_ARMS = {
         tool_type="dense",
         use_refinement=False,
     ),
+    "hybrid-rerank": AgentArm(
+        name="hybrid-rerank",
+        description="Dense and BM25 search fused by RRF, then cross-encoder reranked",
+        tool_type="hybrid_rerank",
+    ),
 }
 
 
@@ -126,6 +137,11 @@ class AgentExecutor:
         else:
             self.grep_tool = None
 
+        if self.arm.tool_type == "hybrid_rerank":
+            self.hybrid_rerank_tool = HybridRerankSearchTool(role=self.role, k=TOP_K)
+        else:
+            self.hybrid_rerank_tool = None
+
     def execute(
         self,
         question: str,
@@ -149,7 +165,11 @@ class AgentExecutor:
         ]
 
         terms = _search_terms(question)
-        first_tool = "dense" if self.arm.tool_type in ("dense", "hybrid") else "grep"
+        first_tool = (
+            "hybrid_rerank" if self.arm.tool_type == "hybrid_rerank"
+            else "dense" if self.arm.tool_type in ("dense", "hybrid")
+            else "grep"
+        )
         first_query = re.escape(terms[0] if terms else question) if first_tool == "grep" else question
         attempts = [(first_tool, first_query)]
         if self.arm.use_refinement:
@@ -168,7 +188,11 @@ class AgentExecutor:
             if len(search_history) >= self.arm.max_tool_calls:
                 break
             seen_queries.add(key)
-            tool = self.dense_tool if tool_name == "dense" else self.grep_tool
+            tool = {
+                "dense": self.dense_tool,
+                "grep": self.grep_tool,
+                "hybrid_rerank": self.hybrid_rerank_tool,
+            }[tool_name]
             if tool is None:
                 raise ValueError(f"Tool {tool_name!r} is not configured for {self.arm.name!r}")
             result = tool.search(query)
@@ -184,8 +208,9 @@ class AgentExecutor:
             if evidence_checker is not None:
                 sufficient = evidence_checker(retrieved_chunks, result)
             else:
+                threshold = RERANK_THRESHOLD if result.tool_used == "hybrid_rerank" else THRESHOLD
                 sufficient = bool(result.hits) and (
-                    result.tool_used == "grep" or result.hits[0]["score"] >= THRESHOLD
+                    result.tool_used == "grep" or result.hits[0]["score"] >= threshold
                 )
             if sufficient or not self.arm.use_refinement:
                 break

@@ -40,8 +40,15 @@ def retrieve(question: str, role: str, k: int = TOP_K) -> list[dict[str, Any]]:
     if pipeline == "baseline":
         return _dense(question, role)[:k]
     if pipeline == "hybrid_rerank":
-        return _rerank(question, hybrid_candidates(question, role))[:k]
+        return hybrid_retrieve(question, role, k)
     raise ValueError(f"unknown retrieval PIPELINE {pipeline!r}; expected 'baseline' or 'hybrid_rerank'")
+
+
+def hybrid_retrieve(question: str, role: str, k: int = TOP_K) -> list[dict[str, Any]]:
+    """Run role-filtered dense + BM25 fusion followed by cross-encoder reranking."""
+    if role not in VISIBLE_TO:
+        raise ValueError(f"unknown role {role!r}; expected one of {sorted(VISIBLE_TO)}")
+    return _rerank(question, hybrid_candidates(question, role))[:k]
 
 
 def score_cutoff() -> float:

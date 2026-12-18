@@ -14,8 +14,9 @@ from typing import Any, Literal
 import numpy as np
 from aieng.advanced_rag.agents.corpus_tools import Corpus, CorpusDocument, RegexGrep
 
-from project.config import AGENT_DRAFT_HITS, THRESHOLD, TOP_K, VISIBLE_TO
+from project.config import AGENT_DRAFT_HITS, RERANK_THRESHOLD, THRESHOLD, TOP_K, VISIBLE_TO
 from project.pipeline.index import get_index, get_old_index
+from project.pipeline.search import hybrid_retrieve
 
 
 # Arms whose agent also has search_old_versions (feature A).
@@ -39,7 +40,7 @@ class SearchResult:
     """Result of a single search/tool call."""
 
     query: str
-    tool_used: Literal["dense", "grep", "old_versions"]
+    tool_used: Literal["dense", "grep", "hybrid_rerank", "old_versions"]
     hits: list[dict[str, Any]]  # chunks with doc_id, text, score, chunk_id
     total_hits: int
     trace_message: str
@@ -96,6 +97,27 @@ class DenseSearchTool:
             hits=hits,
             total_hits=len(hits),
             trace_message=f"Dense search ({self.tool_name}): found {len(hits)} relevant chunks (role: {self.role})",
+        )
+
+
+class HybridRerankSearchTool:
+    """Dense + BM25 search fused by RRF and ranked by the cross-encoder."""
+
+    def __init__(self, role: str = "Employee", k: int = TOP_K):
+        self.role = role
+        self.k = k
+        if role not in VISIBLE_TO:
+            raise ValueError(f"unknown role {role!r}; expected one of {sorted(VISIBLE_TO)}")
+
+    def search(self, query: str) -> SearchResult:
+        """Return the top reranked chunks the role is allowed to see."""
+        hits = hybrid_retrieve(query, self.role, self.k)
+        return SearchResult(
+            query=query,
+            tool_used="hybrid_rerank",
+            hits=hits,
+            total_hits=len(hits),
+            trace_message=f"Hybrid rerank search: found {len(hits)} relevant chunks (role: {self.role})",
         )
 
 
@@ -162,6 +184,7 @@ class AgentToolSession:
         self.max_tool_calls = max_tool_calls
         self.dense = DenseSearchTool(role=role)
         self.grep = GrepSearchTool(role=role)
+        self.hybrid_rerank = HybridRerankSearchTool(role=role)
         self.old = DenseSearchTool(role=role, old=True)
         self.trace: list[dict[str, Any]] = []
         self.sources: dict[str, int] = {}
@@ -202,8 +225,10 @@ class AgentToolSession:
             if "status" in hit:  # an old or draft document: say which, before its text
                 item["document_status"] = hit["status"]
             item["text"] = ""
-            if result.tool_used in ("dense", "old_versions"):
+            if result.tool_used in ("dense", "hybrid_rerank", "old_versions"):
                 item["score"] = hit["score"]
+                if result.tool_used == "hybrid_rerank":
+                    item["rrf_score"] = hit["rrf_score"]
             response["matches"].append(item)
             if len(json.dumps(response)) > 15600:
                 response["matches"].pop()
@@ -242,6 +267,23 @@ class AgentToolSession:
                 response["total_hits"] = 0
             if self.arm in DRAFT_ARMS:
                 self._attach_drafts(query, response)
+            return response
+
+    def hybrid_rerank_search(self, query: str) -> dict[str, Any]:
+        """Search accessible HR chunks with dense + BM25 fusion and reranking."""
+        with self._lock:
+            if not self._begin("hybrid_rerank", query):
+                return {"error": "Tool-call budget exhausted. Answer from what you have read."}
+            result = self.hybrid_rerank.search(query)
+            hits = (
+                result.hits
+                if result.hits and result.hits[0]["score"] >= RERANK_THRESHOLD
+                else []
+            )
+            response = self._record_search(result, hits)
+            self.searched.update(hit["chunk_id"] for hit in response["matches"])
+            if not hits:
+                response["total_hits"] = 0
             return response
 
     def _attach_drafts(self, query: str, response: dict[str, Any]) -> None:

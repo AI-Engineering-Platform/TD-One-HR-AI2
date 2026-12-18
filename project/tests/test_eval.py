@@ -123,6 +123,41 @@ def test_end_to_end_metrics_and_access_audit() -> None:
     assert summary["llm_judged"]["answer_correctness_rate"] == 1.0
 
 
+@pytest.mark.parametrize("all_fail", [False, True])
+def test_judge_rates_use_successfully_assessed_cases_and_report_missing(all_fail: bool) -> None:
+    """Keep partial judge metrics distinct from unassessed answerable cases."""
+    metering = pytest.importorskip("aieng.advanced_rag.metering")
+    rows = [_row(query_id, "public.md", "Employees") for query_id in ("one", "two", "three")]
+    chunks = [{"chunk_id": "public.md::0000", "doc_id": "public.md", "start": 0, "end": 50, "text": "public"}]
+    register = {"public.md": {"audience": "Employees"}}
+
+    def answer(_question: str, _role: str) -> dict[str, Any]:
+        return {
+            "retrieved_ids": ["public.md::0000"], "status": "answer", "answer": "answer",
+            "citations": ["public.md::0000"], "llm_called": False,
+        }
+
+    def judge(payload: Any) -> dict[str, Any]:
+        metering.report_call(metering.CallUsage(prompt_tokens=5, completion_tokens=2, reported=True), 0.01)
+        if all_fail or payload["question"] == "Question three?":
+            raise ValueError("judge failed")
+        return {
+            "evidence_sufficiency": 1 if payload["question"] == "Question one?" else 0,
+            "answer_correctness": 1,
+            "grounded_claims": {"supported": 1, "total": 1},
+            "citation_pairs": {"supported": 1, "total": 1},
+        }
+
+    _, summary = evaluate(rows, answer, chunks, register, judge=judge)
+    judged = summary["llm_judged"]
+    assert judged["answerable_cases"] == 3
+    assert judged["assessed_answerable_cases"] == (0 if all_fail else 2)
+    assert judged["unassessed_answerable_cases"] == (3 if all_fail else 1)
+    assert judged["failed_cases"] == (3 if all_fail else 1)
+    assert judged["answer_correctness_rate"] == (None if all_fail else 1.0)
+    assert judged["evidence_sufficiency_rate"] == (None if all_fail else 0.5)
+
+
 def test_retrieval_only_uses_same_scorer_without_status_metrics(tmp_path: Any) -> None:
     """Run retrieval-only through the shared metric path."""
     pytest.importorskip("aieng.advanced_rag.metering")

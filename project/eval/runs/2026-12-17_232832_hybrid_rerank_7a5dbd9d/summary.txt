@@ -1,0 +1,18 @@
+Mode: end_to_end (K=5)
+Questions: 79; failed: 0; non-applicable: 0
+Rate@K: 0.9411764705882353; Recall@K: 0.6324540927482104; Precision@K: 0.41960784313725497; MRR@K: 0.7545751633986928
+Fact recall@K: 0.8790849673202615; all facts@K: 0.8235294117647058
+Reliability: {'abstention_rate': 0.4050632911392405, 'correct_abstention_rate': 1.0, 'false_abstention_rate': 0.0784313725490196, 'status_cases': 79}
+Security pass: True; access violations: 0; answer leaks: 0; budget violations: 0
+Latency P50/P95 (s): 7.73849409999093 / 9.837580000021262
+Average system tokens: 2258.73417721519; retrieval calls: 1.0
+Per question: LLM calls 0.8734177215189873; searches 1.0; LLM cost (USD) average 0.011357367088607595, total 0.897232
+Call budget reached: None (rate None)
+Judge metrics: {'assessed_answerable_cases': 50, 'failed_cases': 1, 'evidence_sufficiency_rate': None, 'answer_correctness_rate': None, 'groundedness': 0.9635036496350365, 'citation_correctness': 0.888}
+  bridge: {'questions': 1, 'rate_at_k': 1.0, 'mrr_at_k': 1.0, 'fact_recall_at_k': 0.5, 'all_facts_at_k': 0.0, 'average_llm_calls': 1.0, 'average_searches': 1.0, 'average_tokens': 2709.0, 'latency_p50': 9.252854100021068, 'average_cost_usd': 0.01514, 'total_cost_usd': 0.01514, 'call_budget_reached_count': None, 'call_budget_reached_rate': None}
+  causal_chain: {'questions': 2, 'rate_at_k': 1.0, 'mrr_at_k': 0.625, 'fact_recall_at_k': 0.5, 'all_facts_at_k': 0.0, 'average_llm_calls': 1.0, 'average_searches': 1.0, 'average_tokens': 2899.0, 'latency_p50': 9.983226650001598, 'average_cost_usd': 0.016316, 'total_cost_usd': 0.032632, 'call_budget_reached_count': None, 'call_budget_reached_rate': None}
+  comparison: {'questions': 4, 'rate_at_k': 1.0, 'mrr_at_k': 0.875, 'fact_recall_at_k': 1.0, 'all_facts_at_k': 1.0, 'average_llm_calls': 1.0, 'average_searches': 1.0, 'average_tokens': 2690.75, 'latency_p50': 8.37290380000195, 'average_cost_usd': 0.014007, 'total_cost_usd': 0.056028, 'call_budget_reached_count': None, 'call_budget_reached_rate': None}
+  near_miss_null: {'questions': 5, 'rate_at_k': None, 'mrr_at_k': None, 'fact_recall_at_k': None, 'all_facts_at_k': None, 'average_llm_calls': 0.6, 'average_searches': 1.0, 'average_tokens': 1473.0, 'latency_p50': 7.180497500026831, 'average_cost_usd': 0.006468, 'total_cost_usd': 0.03234, 'call_budget_reached_count': None, 'call_budget_reached_rate': None}
+  single_hop: {'questions': 37, 'rate_at_k': 0.918918918918919, 'mrr_at_k': 0.7509009009009009, 'fact_recall_at_k': 0.918918918918919, 'all_facts_at_k': 0.918918918918919, 'average_llm_calls': 0.9459459459459459, 'average_searches': 1.0, 'average_tokens': 2461.3513513513512, 'latency_p50': 7.850286300003063, 'average_cost_usd': 0.01282572972972973, 'total_cost_usd': 0.47455200000000003, 'call_budget_reached_count': None, 'call_budget_reached_rate': None}
+  temporal: {'questions': 7, 'rate_at_k': 1.0, 'mrr_at_k': 0.7071428571428572, 'fact_recall_at_k': 0.7619047619047619, 'all_facts_at_k': 0.5714285714285714, 'average_llm_calls': 1.0, 'average_searches': 1.0, 'average_tokens': 2665.285714285714, 'latency_p50': 8.15519889999996, 'average_cost_usd': 0.013973142857142856, 'total_cost_usd': 0.097812, 'call_budget_reached_count': None, 'call_budget_reached_rate': None}
+  unanswerable: {'questions': 23, 'rate_at_k': None, 'mrr_at_k': None, 'fact_recall_at_k': None, 'all_facts_at_k': None, 'average_llm_calls': 0.7391304347826086, 'average_searches': 1.0, 'average_tokens': 1829.4782608695652, 'latency_p50': 7.107827100000577, 'average_cost_usd': 0.008205565217391304, 'total_cost_usd': 0.188728, 'call_budget_reached_count': None, 'call_budget_reached_rate': None}

@@ -92,7 +92,8 @@ def test_all_rows_come_ordered_by_section_main_test_first() -> None:
     assert set(ids[:32]) == set(load_split()["test"])
 
 
-def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path) -> None:
+@pytest.mark.parametrize("require_complete_answer", [False, True])
+def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path, require_complete_answer) -> None:
     """The CLI's runtime pipeline selection reaches the agent and shared evaluator."""
     row = {
         "query_id": "q",
@@ -124,6 +125,7 @@ def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path) -> 
     monkeypatch.setattr(index, "get_index", lambda: SimpleNamespace(chunks=[chunk]))
     monkeypatch.setattr(index, "load_register", lambda: {"public.md": {"audience": "Employees"}})
     monkeypatch.setattr(agent, "agent_answer", fake_agent)
+    monkeypatch.setattr(agent, "AGENT_REQUIRE_COMPLETE_ANSWER", require_complete_answer)
 
     def save(records, summary, runs_dir, *, setup):
         saved.update(records=records, summary=summary, setup=setup)
@@ -136,6 +138,8 @@ def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path) -> 
     assert saved["setup"]["pipeline"] == "agentic"
     assert saved["setup"]["max_tool_calls"] == config.AGENT_MAX_SEARCHES
     assert saved["setup"]["agent_arm"] == config.AGENT_ARM
+    assert saved["setup"]["agent_require_complete_answer"] is require_complete_answer
+    assert saved["summary"]["agent_require_complete_answer"] is require_complete_answer
     assert saved["summary"]["failed_count"] == 0
     assert saved["summary"]["security"]["pass"] is True
 

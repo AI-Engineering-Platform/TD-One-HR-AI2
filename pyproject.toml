@@ -24,7 +24,6 @@ dependencies = [
 
 [project.optional-dependencies]
 hr-agent = ["aieng-advanced-rag[agents]"]
-hr-ui = ["streamlit>=1.40"]
 
 [dependency-groups]
 dev = [
