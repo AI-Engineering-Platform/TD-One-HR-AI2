@@ -126,6 +126,7 @@ def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path, req
     monkeypatch.setattr(index, "load_register", lambda: {"public.md": {"audience": "Employees"}})
     monkeypatch.setattr(agent, "agent_answer", fake_agent)
     monkeypatch.setattr(agent, "AGENT_REQUIRE_COMPLETE_ANSWER", require_complete_answer)
+    monkeypatch.setattr(agent, "AGENT_STRICT_ANSWER", not require_complete_answer)
 
     def save(records, summary, runs_dir, *, setup):
         saved.update(records=records, summary=summary, setup=setup)
@@ -140,6 +141,8 @@ def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path, req
     assert saved["setup"]["agent_arm"] == config.AGENT_ARM
     assert saved["setup"]["agent_require_complete_answer"] is require_complete_answer
     assert saved["summary"]["agent_require_complete_answer"] is require_complete_answer
+    assert saved["setup"]["agent_strict_answer"] is (not require_complete_answer)
+    assert saved["summary"]["agent_strict_answer"] is (not require_complete_answer)
     assert saved["summary"]["failed_count"] == 0
     assert saved["summary"]["security"]["pass"] is True
 

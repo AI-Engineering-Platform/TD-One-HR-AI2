@@ -185,8 +185,13 @@ AGENT_TIMEOUT_SECONDS = 120
 AGENT_DRAFT_HITS = 2
 # Feature B, step 1: tell the agent to answer only when a passage states the detail
 # asked for (no related substitute) and to cite every passage it uses.
-# Tried and not kept (free run 2026-12-14_002143_agentic_b9e0e09b): 5 more answerable
-# questions refused as "not stated", and hr-068 still answered. Leave False.
-AGENT_STRICT_ANSWER = False
+# With Qwen it was not kept (free run 2026-12-14_002143_agentic_b9e0e09b): 5 more
+# answerable questions refused as "not stated", and hr-068 still answered.
+# With claude-opus-5-5 and AGENT_ARM = "hybrid-rerank" it is kept (all 79 rows):
+# off (2026-12-18_154943_agentic_99880677): 47/51 correct, 27/28 declined (hr-078
+# answered with a related approval rule); on, two runs (2026-12-18_160213_agentic_b421a2df,
+# 2026-12-18_161123_agentic_7f70ec51): 50/51 and 48/51 correct, 28/28 declined in both,
+# 0 leaks. Cost: hr-046 (cause and effect) is now declined in both runs.
+AGENT_STRICT_ANSWER = True
 AGENT_REQUIRE_COMPLETE_ANSWER = False  # Ask the agent to abstain if any requested part lacks evidence.
 AGENT_ARMS_TO_EVALUATE = None  # None evaluates all configured arms
