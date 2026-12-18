@@ -86,6 +86,46 @@ def test_dense_arm_matches_baseline_scores_and_uses_gold_roles(indexed_corpus):
     assert records[1]["trace"][0]["evidence_ids"] == records[1]["retrieved_ids"]
 
 
+def test_hybrid_rerank_arm_uses_reranked_scores_and_threshold(indexed_corpus, monkeypatch):
+    index, _ = indexed_corpus
+    calls = []
+
+    def retrieve(query, role, k):
+        calls.append((query, role, k))
+        return [{**index.chunks[1], "score": 0.9, "rrf_score": 0.04}]
+
+    monkeypatch.setattr(agent_tools, "hybrid_retrieve", retrieve)
+    result = agent_answer("gold question", "Employee", "hybrid-rerank")
+
+    assert calls == [("gold question", "Employee", config.TOP_K)]
+    assert result["status"] == "answered"
+    assert result["retrieved_ids"] == ["public.md::0001"]
+    assert result["trace"][0]["tool"] == "hybrid_rerank"
+    assert result["top_score"] == 0.9
+
+    session = agent_tools.AgentToolSession("Employee", "hybrid-rerank", max_tool_calls=1)
+    match = session.hybrid_rerank_search("gold question")["matches"][0]
+    assert match["chunk_id"] == "public.md::0001"
+    assert match["score"] == 0.9
+    assert match["rrf_score"] == 0.04
+
+    monkeypatch.setattr(
+        agent_tools,
+        "hybrid_retrieve",
+        lambda query, role, k: [{**index.chunks[1], "score": config.RERANK_THRESHOLD - 0.01,
+                                "rrf_score": 0.04}],
+    )
+    live_below_cutoff = agent_tools.AgentToolSession(
+        "Employee", "hybrid-rerank", max_tool_calls=1
+    ).hybrid_rerank_search("weak question")
+    assert live_below_cutoff["matches"] == []
+    assert live_below_cutoff["total_hits"] == 0
+
+    below_cutoff = agent_answer("weak question", "Employee", "hybrid-rerank")
+    assert below_cutoff["status"] == "idk"
+    assert below_cutoff["llm_called"] is False
+
+
 def test_grep_returns_real_indexed_chunks_and_filters_permissions(indexed_corpus):
     """A same-document wrong chunk is not counted as gold evidence."""
     index, register = indexed_corpus
@@ -151,12 +191,14 @@ def test_every_tool_call_is_audited_even_if_not_in_final_results(indexed_corpus,
     assert summary["security"]["pass"] is False
 
 
-def test_saved_arm_run_uses_standard_artifacts(indexed_corpus, monkeypatch, tmp_path):
+@pytest.mark.parametrize("require_complete_answer", [False, True])
+def test_saved_arm_run_uses_standard_artifacts(indexed_corpus, monkeypatch, tmp_path, require_complete_answer):
     """Persist the shared evaluator's scores, traces and setup for an arm."""
     rows = [_row("public", "public question", "public.md", 10, 20, "Employees")]
     monkeypatch.setattr(agent_evaluator, "RUNS_DIR", tmp_path)
     monkeypatch.setattr(agent_evaluator, "sha256_file", lambda path: "dataset-hash")
     monkeypatch.setattr(agent_evaluator, "sha256_directory", lambda path, files: "corpus-hash")
+    monkeypatch.setattr(agent_module, "AGENT_REQUIRE_COMPLETE_ANSWER", require_complete_answer)
 
     results = agent_evaluator.evaluate_all_arms(arms=["dense"], questions=rows, save_to_runs=True)
 
@@ -166,6 +208,12 @@ def test_saved_arm_run_uses_standard_artifacts(indexed_corpus, monkeypatch, tmp_
     }
     assert results["dense"]["retrieval"]["rate_at_k"] == 1
     assert '"rate_at_k"' in (run_dir / "summary.json").read_text(encoding="utf-8")
+    assert json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))[
+        "agent_require_complete_answer"
+    ] is require_complete_answer
+    assert json.loads((run_dir / "setup.json").read_text(encoding="utf-8"))[
+        "agent_require_complete_answer"
+    ] is require_complete_answer
 
 
 def test_real_agent_uses_model_selected_queries_and_tracks_all_hits(indexed_corpus, monkeypatch):
@@ -293,13 +341,46 @@ def test_agentic_rejects_disabling_its_threshold(monkeypatch):
         baseline_module.answer("question", "Employee", use_threshold=False)
 
 
+@pytest.mark.parametrize("enabled", [False, True])
+def test_complete_answer_rule_is_optional_and_applies_at_budget_limit(indexed_corpus, monkeypatch, enabled):
+    class FakeLoop:
+        def __init__(self, tools, **options):
+            for key in ("instruction", "budget_message"):
+                assert ("do not give a partial answer" in options[key]) is enabled
+                if enabled:
+                    assert "every part of the question" in options[key]
+                    assert "citations to []" in options[key]
+
+        async def arun(self, question):
+            return SimpleNamespace(
+                final_text='{"answer":"","citations":[],"not_stated":true}',
+                text="", model_calls=1,
+            )
+
+    monkeypatch.setitem(sys.modules, "aieng.advanced_rag.agents.loop", SimpleNamespace(AgentLoop=FakeLoop))
+    monkeypatch.setattr(agent_module, "USE_REAL_LLM", True)
+    monkeypatch.setattr(agent_module, "AGENT_REQUIRE_COMPLETE_ANSWER", enabled)
+    result = agent_answer("Who approves and how long does it take?", "Employee", "hybrid-rerank")
+    assert result["status"] == "idk"
+    assert result["citations"] == []
+
+
 @pytest.mark.parametrize("arm,expected", [
     ("dense", {"dense_search"}),
     ("grep", {"grep_search"}),
     ("grep-open", {"grep_search", "open_chunk"}),
     ("dense-grep-open", {"dense_search", "grep_search", "open_chunk"}),
+    ("hybrid-rerank", {"hybrid_rerank_search"}),
 ])
 def test_real_agent_loop_receives_only_arm_tools_and_limits(indexed_corpus, monkeypatch, arm, expected):
+    index, _ = indexed_corpus
+    if arm == "hybrid-rerank":
+        monkeypatch.setattr(
+            agent_tools,
+            "hybrid_retrieve",
+            lambda query, role, k: [{**index.chunks[1], "score": 0.9, "rrf_score": 0.04}],
+        )
+
     class FakeLoop:
         def __init__(self, tools, **options):
             self.tools = {tool.__name__: tool for tool in tools}
@@ -315,6 +396,8 @@ def test_real_agent_loop_receives_only_arm_tools_and_limits(indexed_corpus, monk
                 self.tools["dense_search"]("public")
             if "grep_search" in self.tools:
                 matches = self.tools["grep_search"]("gold")["matches"]
+            elif "hybrid_rerank_search" in self.tools:
+                matches = self.tools["hybrid_rerank_search"]("gold")["matches"]
             else:
                 matches = [{"source": 1}]
             if "open_chunk" in self.tools:

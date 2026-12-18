@@ -4,8 +4,8 @@ This module implements an agentic retrieval system that extends the base HR pipe
 by using tools iteratively to answer questions, similar to agent_native_retrieval.
 
 Key components:
-- agent_tools.py: Search tool implementations (DenseSearchTool, GrepSearchTool)
-- agent_arms.py: Agent arm configurations (dense, grep, grep-open, dense-grep-open)
+- agent_tools.py: Search tool implementations (dense, grep, hybrid rerank)
+- agent_arms.py: Agent arm configurations
 - agent.py: Main agent_answer() function
 - agent_evaluator.py: Professional evaluation with official metrics (precision@k, recall@k, MRR, fact_recall)
 
@@ -13,7 +13,7 @@ Configuration-driven from config.py:
 - GOLD_SET_PATH: Location of gold set file
 - DAY1_DOC_IDS: Specific documents for Day 1 evaluation
 - USE_REAL_LLM: False=fake LLM (fast), True=real LLM (via call_real_llm)
-- AGENT_ARMS_TO_EVALUATE: Which arms to evaluate (default: all 4)
+- AGENT_ARMS_TO_EVALUATE: Which arms to evaluate (default: all configured arms)
 
 Usage:
     # Quick comparison on a question
@@ -33,6 +33,7 @@ from project.pipeline.agent.agent_evaluator import evaluate_all_arms
 from project.pipeline.agent.agent_tools import (
     DenseSearchTool,
     GrepSearchTool,
+    HybridRerankSearchTool,
     SearchResult,
 )
 
@@ -44,6 +45,7 @@ __all__ = [
     # Tools
     "DenseSearchTool",
     "GrepSearchTool",
+    "HybridRerankSearchTool",
     "SearchResult",
     # Arms
     "AGENT_ARMS",

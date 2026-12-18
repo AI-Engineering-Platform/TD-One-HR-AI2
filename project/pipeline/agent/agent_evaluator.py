@@ -16,6 +16,7 @@ from project.config import (
     TOP_K,
     USE_REAL_LLM,
 )
+from project.pipeline.agent import agent as agent_module
 from project.pipeline.agent.agent import agent_answer
 from project.pipeline.agent.agent_arms import AGENT_ARMS
 from project.pipeline.eval import evaluate, load_dataset, save_run, sha256_directory, sha256_file
@@ -93,8 +94,10 @@ def evaluate_all_arms(
         }
 
     summaries = {}
+    require_complete_answer = agent_module.AGENT_REQUIRE_COMPLETE_ANSWER
     for arm in selected:
         records, summary = _run_arm(arm, rows, chunks, register)
+        summary["agent_require_complete_answer"] = require_complete_answer
         summaries[arm] = summary
         if summary["failed_count"]:
             print(f"Warning: {arm} failed for {summary['failed_count']} questions.")
@@ -103,6 +106,7 @@ def evaluate_all_arms(
                 **setup,
                 "pipeline": f"agent-{arm}",
                 "max_tool_calls": AGENT_ARMS[arm].max_tool_calls,
+                "agent_require_complete_answer": require_complete_answer,
             }
             run_dir = save_run(records, summary, RUNS_DIR, setup=arm_setup)
             print(f"Results saved for arm '{arm}' to: {run_dir}")

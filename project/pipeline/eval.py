@@ -638,22 +638,21 @@ def summarize(records: Sequence[Mapping[str, Any]], k: int, mode: RunMode) -> di
     )
     budget_complete = all(row["tool_calls"] is not None for row in records)
     system_tokens = [row["system_tokens"] for row in records if row["system_tokens"] is not None]
-    judge_rows = [row for row in records if row["judge"] is not None]
+    judge_rows = [row for row in answerable if row["judge"] is not None]
     judge_attempts = [row for row in records if row["judge_latency_seconds"] is not None]
-    judged_all = bool(answerable) and len(judge_rows) == len(answerable)
     citation_total = sum(row["citation_count"] for row in records)
     citation_invalid = sum(row["invalid_citations"] for row in records)
 
     judged = {
+        "answerable_cases": len(answerable),
         "assessed_answerable_cases": len(judge_rows),
+        "unassessed_answerable_cases": len(answerable) - len(judge_rows),
         "failed_cases": sum(row["judge_error"] is not None for row in records),
-        "evidence_sufficiency_rate": (
-            _divide(sum(row["judge"]["evidence_sufficiency"] == 1 for row in judge_rows), len(answerable))
-            if judged_all else None
+        "evidence_sufficiency_rate": _divide(
+            sum(row["judge"]["evidence_sufficiency"] == 1 for row in judge_rows), len(judge_rows)
         ),
-        "answer_correctness_rate": (
-            _divide(sum(row["judge"]["answer_correctness"] == 1 for row in judge_rows), len(answerable))
-            if judged_all else None
+        "answer_correctness_rate": _divide(
+            sum(row["judge"]["answer_correctness"] == 1 for row in judge_rows), len(judge_rows)
         ),
         "groundedness": _divide(
             sum(row["judge"]["grounded_claims"]["supported"] for row in judge_rows),

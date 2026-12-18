@@ -7,11 +7,22 @@ calls, and when to answer. `AGENT_ARM` selects the available tools:
 - `grep`: regex search returning chunks.
 - `grep-open`: regex search returning previews, plus open.
 - `dense-grep-open`: dense search, grep scoped to dense results, and open.
+- `hybrid-rerank`: dense and BM25 search fused by weighted reciprocal-rank fusion,
+  followed by the configured cross-encoder reranker. The agent can call this tool
+  repeatedly with model-selected queries.
 
-All tools use the caller's role; open checks access again. Dense searches
-below `THRESHOLD` return no results to the model. Grep's score of 1.0 is a
-match marker, not a cosine score. Results retain real index chunk IDs.
+All search tools use the caller's role. Dense results below `THRESHOLD` and
+hybrid-rerank results below `RERANK_THRESHOLD` are withheld from the model. Grep's
+score of 1.0 is a match marker, not a cosine score. Results retain real index chunk IDs.
 The model must cite sources; for arms with open, cited sources must be opened.
+
+Set `AGENT_REQUIRE_COMPLETE_ANSWER = True` to instruct the real agent to abstain
+instead of giving a partial answer when evidence is missing for any requested part.
+The rule also applies when the model-call budget is exhausted. It is off by default
+and relies on the model following the instruction; it is not a deterministic check.
+Compare false answers and false abstentions before adopting it.
+New agent runs record this setting as `agent_require_complete_answer` in
+`summary.json` and `setup.json`. It has no effect in fake-LLM mode.
 
 `AGENT_MAX_SEARCHES` and `AGENT_MAX_MODEL_CALLS` cap tool and model calls,
 respectively. The current tool-call limit includes searches and opens.
@@ -43,8 +54,9 @@ python -c "from project.pipeline.agent.agent_evaluator import evaluate_all_arms;
 
 By default this evaluates the same 15 Day 1 gold questions as the baseline.
 `AGENT_ARMS_TO_EVALUATE` in `project/config.py` selects the arms, or `None`
-selects all four. For the shared entry point, set `PIPELINE = "agentic"` and
-`AGENT_ARM` in `project/config.py`, then run `python -m project.pipeline.run_eval`.
+selects all configured arms. For the shared entry point, set `PIPELINE = "agentic"`
+and `AGENT_ARM = "hybrid-rerank"` in `project/config.py`, then run
+`python -m project.pipeline.run_eval`.
 The default pipeline remains `baseline`. With the fake LLM, add `--no-judge`
 to skip the paid grader.
 

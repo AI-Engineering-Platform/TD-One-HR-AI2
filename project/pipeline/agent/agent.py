@@ -13,8 +13,8 @@ from typing import Any
 from project.pipeline.agent.agent_arms import AGENT_ARMS, AgentExecutor
 from project.pipeline.agent.agent_tools import AgentToolSession, SearchResult
 from project.config import (
-    AGENT_MAX_MODEL_CALLS, AGENT_TIMEOUT_SECONDS, IDK_ANSWER, LLM_MAX_TOKENS,
-    LLM_MODEL, THRESHOLD, USE_REAL_LLM,
+    AGENT_MAX_MODEL_CALLS, AGENT_REQUIRE_COMPLETE_ANSWER, AGENT_TIMEOUT_SECONDS, IDK_ANSWER, LLM_MAX_TOKENS,
+    LLM_MODEL, RERANK_THRESHOLD, THRESHOLD, USE_REAL_LLM,
 )
 from project.pipeline.llm import (
     build_grounded_prompt,
@@ -29,21 +29,31 @@ def _run_agent_loop(question: str, session: AgentToolSession) -> Any:
     tools = []
     if session.arm in ("dense", "dense-grep-open"):
         tools.append(session.dense_search)
+    if session.arm == "hybrid-rerank":
+        tools.append(session.hybrid_rerank_search)
     if session.arm in ("grep", "grep-open", "dense-grep-open"):
         tools.append(session.grep_search)
     if session.arm in ("grep-open", "dense-grep-open"):
         tools.append(session.open_chunk)
+    completeness_instruction = (
+        "Answer only if the evidence supports every part of the question. "
+        "If any requested part is not supported, do not give a partial answer: "
+        'set not_stated to true, answer to an empty string, and citations to []. '
+        if AGENT_REQUIRE_COMPLETE_ANSWER else ""
+    )
     instruction = (
         "Answer the question using only information returned by your tools. "
         "Search before answering; choose queries and search again if needed. "
         "Grep accepts a regex; use a distinctive term, not a whole question. "
         "For sources returned as previews, open the sources before relying on them. "
         "Cite source numbers returned by the tools, never invent a source. "
+        f"{completeness_instruction}"
         "If the evidence is insufficient, set not_stated to true and answer to an empty string. "
         'Return only JSON: {"answer": "text", "citations": [1], "not_stated": false}.'
     )
     final_instruction = (
         "The call budget is exhausted. Answer only from evidence already read. "
+        f"{completeness_instruction}"
         'Return JSON: {"answer": "text or empty", "citations": [1], "not_stated": false}. '
         "If insufficient, use an empty answer and set not_stated to true."
     )
@@ -131,8 +141,10 @@ def agent_answer(
 
     def check_evidence(chunks: list[dict[str, Any]], search: SearchResult) -> bool:
         nonlocal parsed, final_context_ids
+        threshold = RERANK_THRESHOLD if search.tool_used == "hybrid_rerank" else THRESHOLD
         if not search.hits or (
-            search.tool_used == "dense" and search.hits[0]["score"] < THRESHOLD
+            search.tool_used in ("dense", "hybrid_rerank")
+            and search.hits[0]["score"] < threshold
         ):
             return False
         ids = [chunk["chunk_id"] for chunk in chunks]

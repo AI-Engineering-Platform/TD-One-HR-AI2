@@ -40,6 +40,21 @@ def test_select_day1_rows_rejects_missing_or_duplicate_cases(rows: list[dict[str
         select_day1_rows(rows)
 
 
+def test_select_all_rows_excludes_french_and_cross_lingual_cases() -> None:
+    """The all set includes every supported-language row and preserves dataset order."""
+    from project.pipeline.run_eval import select_all_rows
+
+    rows = [
+        {"query_id": "first", "labels": {"tags": []}},
+        {"query_id": "french", "labels": {"tags": ["french"]}},
+        {"query_id": "middle", "labels": {"tags": ["null"]}},
+        {"query_id": "cross-lingual", "labels": {"tags": ["cross_lingual"]}},
+        {"query_id": "last", "labels": {"tags": []}},
+    ]
+
+    assert [row["query_id"] for row in select_all_rows(rows)] == ["first", "middle", "last"]
+
+
 def test_select_split_rows_keeps_the_split_order() -> None:
     """Rows come back in the split's order, and only those rows."""
     from project.pipeline.run_eval import select_split_rows  # noqa: PLC0415
@@ -76,7 +91,8 @@ def test_split_query_ids_rejects_overlap_and_unknown_sets() -> None:
         split_query_ids("day1", ["hr-1"], [])
 
 
-def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path) -> None:
+@pytest.mark.parametrize("require_complete_answer", [False, True])
+def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path, require_complete_answer) -> None:
     """The CLI's runtime pipeline selection reaches the agent and shared evaluator."""
     row = {
         "query_id": "q",
@@ -108,6 +124,7 @@ def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path) -> 
     monkeypatch.setattr(index, "get_index", lambda: SimpleNamespace(chunks=[chunk]))
     monkeypatch.setattr(index, "load_register", lambda: {"public.md": {"audience": "Employees"}})
     monkeypatch.setattr(agent, "agent_answer", fake_agent)
+    monkeypatch.setattr(agent, "AGENT_REQUIRE_COMPLETE_ANSWER", require_complete_answer)
 
     def save(records, summary, runs_dir, *, setup):
         saved.update(records=records, summary=summary, setup=setup)
@@ -120,6 +137,8 @@ def test_agentic_cli_routes_answer_and_records_budget(monkeypatch, tmp_path) -> 
     assert saved["setup"]["pipeline"] == "agentic"
     assert saved["setup"]["max_tool_calls"] == config.AGENT_MAX_SEARCHES
     assert saved["setup"]["agent_arm"] == config.AGENT_ARM
+    assert saved["setup"]["agent_require_complete_answer"] is require_complete_answer
+    assert saved["summary"]["agent_require_complete_answer"] is require_complete_answer
     assert saved["summary"]["failed_count"] == 0
     assert saved["summary"]["security"]["pass"] is True
 

@@ -2,6 +2,7 @@
 
     python -m project.pipeline.run_eval                     # Stage 1 test half, graded
     python -m project.pipeline.run_eval --rows day1         # the 15 Day 1 rows
+    python -m project.pipeline.run_eval --rows all          # all non-French rows
     python -m project.pipeline.run_eval --rows stage3       # the 11 Stage 3 rows
     python -m project.pipeline.run_eval --rows day3         # Stage 3 + Stage 1 test
     python -m project.pipeline.run_eval --no-judge          # skip the grader
@@ -68,7 +69,16 @@ def select_split_rows(rows: Sequence[Mapping[str, Any]], query_ids: Sequence[str
     return [by_id[query_id] for query_id in query_ids]
 
 
-ROW_SETS = ("stage1-test", "stage1-tune", "stage3", "day3", "day1")
+ROW_SETS = ("stage1-test", "stage1-tune", "stage3", "day3", "day1", "all")
+
+
+def select_all_rows(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Select all rows except French and cross-lingual questions, in dataset order."""
+    excluded_tags = {"french", "cross_lingual"}
+    return [
+        row for row in rows
+        if not excluded_tags.intersection(row.get("labels", {}).get("tags", []))
+    ]
 
 
 def split_query_ids(name: str, stage1_test: Sequence[str], stage3: Sequence[str]) -> list[str]:
@@ -94,6 +104,9 @@ def split_query_ids(name: str, stage1_test: Sequence[str], stage3: Sequence[str]
 
 def select_rows(rows: Sequence[Mapping[str, Any]], name: str) -> list[Mapping[str, Any]]:
     """Select the gold rows of one saved row set in ``ROW_SETS``, in its order."""
+    if name == "all":
+        return select_all_rows(rows)
+
     from project.pipeline.stage1 import load_split  # noqa: PLC0415
     from project.pipeline.stage3 import load_stage3_ids  # noqa: PLC0415
 
@@ -158,6 +171,11 @@ def main() -> None:
     if pipeline == "agentic" and args.no_threshold:
         parser.error("--no-threshold is not supported by the agentic pipeline")
 
+    if pipeline == "agentic":
+        from project.pipeline.agent import agent as agent_module  # noqa: PLC0415
+
+        require_complete_answer = agent_module.AGENT_REQUIRE_COMPLETE_ANSWER
+
     # The agent's search cap is its tool-call budget; every other pipeline makes one
     # search and no tool calls.
     max_tool_calls = AGENT_MAX_SEARCHES if pipeline == "agentic" else 0
@@ -192,6 +210,9 @@ def main() -> None:
         records, summary = run()
         judge_usd = None
 
+    if pipeline == "agentic":
+        summary["agent_require_complete_answer"] = require_complete_answer
+
     indexed_doc_ids = sorted({chunk["doc_id"] for chunk in index.chunks})
     setup = {
         "pipeline": pipeline,
@@ -217,6 +238,7 @@ def main() -> None:
     }
     if pipeline == "agentic":
         setup["agent_arm"] = AGENT_ARM
+        setup["agent_require_complete_answer"] = require_complete_answer
     if pipeline == "hybrid_rerank":
         setup["hybrid"] = {
             "rrf_k": config.RRF_K,

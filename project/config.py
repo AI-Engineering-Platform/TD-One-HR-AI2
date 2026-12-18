@@ -133,7 +133,7 @@ RERANK_MARGIN = 0.01
 # True: the real model through call_real_llm(). The key lives in .env, never here.
 # Saved Stage 1 runs used the real model. Set True to make live model calls.
 USE_REAL_LLM = False
-LLM_MODEL = "Qwen3_6-35B-A3B"  # through the Vector proxy (URL and key in .env)
+LLM_MODEL = "claude-opus-5-5"  # through the Vector proxy (URL and key in .env)
 LLM_MAX_TOKENS = 512  # enough for a short answer plus the JSON around it
 LLM_TIMEOUT_SECONDS = 60  # a slower reply counts as a failure: answer() says "I don't know"
 
@@ -145,7 +145,7 @@ JUDGE_MODEL = "claude-sonnet-5-5"
 JUDGE_MAX_TOKENS = 1024  # the grader's JSON is longer than an answer's
 # A run stops once its estimated spend passes this many dollars (a guard against a
 # runaway loop, not a budget). ADVANCED_RAG_SPEND_LIMIT_USD in .env overrides it.
-SPEND_LIMIT_USD = 2.0
+SPEND_LIMIT_USD = 8.0
 
 # --- Answers -----------------------------------------------------------------------
 # Shown whenever answer() can't answer.
@@ -153,8 +153,9 @@ SPEND_LIMIT_USD = 2.0
 IDK_ANSWER = "I couldn't find an answer in the documents available to your role."
 
 # --- Agent retrieval ---------------------------------------------------------------
-AGENT_ARM = "dense"  # dense, grep, grep-open, or dense-grep-open
+AGENT_ARM = "hybrid-rerank"  # dense, grep, grep-open, dense-grep-open, or hybrid-rerank
 AGENT_MAX_SEARCHES = 3  # Current agent arms count all tool calls, including open.
 AGENT_MAX_MODEL_CALLS = 4
 AGENT_TIMEOUT_SECONDS = 120
+AGENT_REQUIRE_COMPLETE_ANSWER = False  # Ask the agent to abstain if any requested part lacks evidence.
 AGENT_ARMS_TO_EVALUATE = None  # None evaluates all configured arms
